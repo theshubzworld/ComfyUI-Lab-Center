@@ -21,10 +21,12 @@ from typing import Any, Dict, List, Optional, Tuple
 import lab_ops
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-LABCENTER_VERSION = "4.1"
+LABCENTER_VERSION = "4.2"
 DEFAULT_MANIFEST_URL = "https://raw.githubusercontent.com/theshubzworld/ComfyUI-Lab-Center/main/manifest.json"
 INSTALLED_PACKS_PATH = os.path.join(BASE_DIR, "installed_packs.json")
+INSTALLED_WORKFLOWS_PATH = os.path.join(BASE_DIR, "installed_workflows.json")
 UPDATES_CACHE_PATH = os.path.join(BASE_DIR, ".updates_cache.json")
+WORKFLOWS_CATALOG_CACHE_PATH = os.path.join(BASE_DIR, ".workflows_catalog_cache.json")
 
 PRESERVE_CLIENT_FILES = {
     "locations.json",
@@ -32,6 +34,7 @@ PRESERVE_CLIENT_FILES = {
     "hf_token.txt",
     "catalog.json",
     "installed_packs.json",
+    "installed_workflows.json",
 }
 
 
@@ -60,6 +63,21 @@ def load_installed_packs() -> Dict[str, Any]:
 
 def save_installed_packs(data: Dict[str, Any]):
     lab_ops.atomic_write_json(INSTALLED_PACKS_PATH, data)
+
+
+def load_installed_workflows() -> Dict[str, Any]:
+    if not os.path.isfile(INSTALLED_WORKFLOWS_PATH):
+        return {}
+    try:
+        with open(INSTALLED_WORKFLOWS_PATH, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def save_installed_workflows(data: Dict[str, Any]):
+    lab_ops.atomic_write_json(INSTALLED_WORKFLOWS_PATH, data)
 
 
 def _fetch_bytes(url: str, access_key: str = "", timeout: int = 12) -> bytes:
@@ -242,6 +260,57 @@ def fetch_updates_feed(manifest_url: str = "", access_key: str = "", lab_root: s
             "folder_name": p.get("folder_name", pid),
         })
 
+    store_catalog_url = (raw_manifest.get("workflows_catalog_url") or "").strip()
+    store_categories: List[Dict[str, Any]] = []
+    store_workflows: List[Dict[str, Any]] = []
+    store_error = ""
+
+    if store_catalog_url:
+        raw_store = None
+        try:
+            spayload = _fetch_bytes(store_catalog_url, access_key=access_key, timeout=8)
+            raw_store = json.loads(spayload.decode("utf-8", errors="replace"))
+            if isinstance(raw_store, dict):
+                lab_ops.atomic_write_json(WORKFLOWS_CATALOG_CACHE_PATH, raw_store)
+        except Exception as exc:
+            store_error = str(exc)
+            if os.path.isfile(WORKFLOWS_CATALOG_CACHE_PATH):
+                try:
+                    with open(WORKFLOWS_CATALOG_CACHE_PATH, "r", encoding="utf-8") as f:
+                        raw_store = json.load(f)
+                except Exception:
+                    raw_store = None
+
+        if isinstance(raw_store, dict):
+            store_categories = raw_store.get("categories", [])
+            installed_wfs = load_installed_workflows()
+            base_url = store_catalog_url.rsplit("/", 1)[0] if "/" in store_catalog_url else os.path.dirname(store_catalog_url)
+            for w in raw_store.get("workflows", []):
+                if not isinstance(w, dict) or not w.get("id"):
+                    continue
+                wid = str(w["id"])
+                cur_v = str(w.get("current_version", "v1.0"))
+                inst = installed_wfs.get(wid, {})
+                inst_v = inst.get("version", "")
+                if not inst_v:
+                    wstatus = "new"
+                elif is_newer_version(cur_v, inst_v):
+                    wstatus = "update_available"
+                else:
+                    wstatus = "installed"
+                versions = w.get("versions", [])
+                latest_entry = versions[-1] if versions else {}
+                store_workflows.append({
+                    **w,
+                    "installed_version": inst_v,
+                    "status": wstatus,
+                    "latest_changelog": latest_entry.get("changelog", ""),
+                    "latest_guide_md": latest_entry.get("guide_md", "") if w.get("show_guide") else "",
+                    "latest_models": latest_entry.get("models", []),
+                    "latest_file": latest_entry.get("file", ""),
+                    "base_url": base_url,
+                })
+
     return {
         "success": True,
         "source_mode": source_mode,
@@ -254,7 +323,123 @@ def fetch_updates_feed(manifest_url: str = "", access_key: str = "", lab_root: s
         "labcenter_changelog": raw_manifest.get("labcenter_changelog", ""),
         "announcements": raw_manifest.get("announcements", []),
         "workflow_packs": packs_out,
+        "workflows_catalog_url": store_catalog_url,
+        "store_categories": store_categories,
+        "store_workflows": store_workflows,
+        "store_error": store_error,
         "error": error_msg if source_mode == "cached" else "",
+    }
+
+
+def inspect_store_workflow_models(
+    wf: Dict[str, Any], catalog_models: List[Dict[str, Any]], locations_mgr: Any
+) -> Dict[str, Any]:
+    """Match a store workflow's required models against client's connected libraries + downloader catalog."""
+    cat_by_fn = {m["filename"].lower(): m for m in catalog_models}
+    ready = []
+    missing_in_catalog = []
+    missing_unknown = []
+
+    models_list = wf.get("latest_models") or (wf.get("versions", [{}])[-1].get("models", []) if wf.get("versions") else [])
+    for fname in models_list:
+        fn_low = fname.lower()
+        cat_m = cat_by_fn.get(fn_low)
+        folder = cat_m["folder"] if cat_m else "checkpoints"
+        exp_sz = cat_m.get("size_bytes", 0) if cat_m else 0
+        scan = locations_mgr.scan_model(folder, fname, exp_sz)
+        if scan.get("status") in ("downloaded", "found_secondary"):
+            ready.append({"filename": fname, "folder": folder, "location_name": scan.get("location_name", "Local")})
+        elif cat_m:
+            missing_in_catalog.append({
+                "filename": fname,
+                "folder": cat_m["folder"],
+                "key": cat_m["key"],
+                "size_gb": round(cat_m.get("size_bytes", 0) / (1024 ** 3), 2),
+            })
+        else:
+            missing_unknown.append({"filename": fname, "folder": folder})
+
+    return {
+        "success": True,
+        "ready": ready,
+        "in_catalog": missing_in_catalog,
+        "unknown": missing_unknown,
+    }
+
+
+def install_single_workflow(lab_root: str, wf: Dict[str, Any], access_key: str = "") -> Dict[str, Any]:
+    """
+    Install or update an individual versioned workflow into:
+      ComfyUI/user/default/workflows/Shubz-Lab/<Category>/<SubCategory>/<Name> <Version>.json
+    Moves any previous versions of the same workflow safely into _backups/.
+    """
+    wid = str(wf.get("id") or "workflow").strip()
+    name = str(wf.get("name") or wid).strip()
+    safe_name = "".join(c for c in name if c not in '<>:"/\\|?*').strip() or wid
+    ver = str(wf.get("current_version") or "v1.0").strip()
+    if not ver.lower().startswith("v"):
+        ver = f"v{ver}"
+
+    rel_file = (wf.get("latest_file") or "").strip()
+    base_url = (wf.get("base_url") or "").strip()
+    dl_url = (wf.get("download_url") or "").strip()
+    if not dl_url and rel_file:
+        if os.path.isdir(base_url):
+            dl_url = os.path.join(base_url, rel_file.replace("/", os.sep))
+        elif base_url:
+            dl_url = base_url.rstrip("/") + "/" + rel_file.lstrip("/")
+
+    if not dl_url:
+        return {"success": False, "error": "Workflow has no downloadable file URL."}
+
+    try:
+        raw = _fetch_bytes(dl_url, access_key=access_key, timeout=30)
+        json.loads(raw.decode("utf-8", errors="replace"))
+    except Exception as exc:
+        return {"success": False, "error": f"Failed to fetch valid workflow JSON: {exc}"}
+
+    comfy_wf_root = os.path.join(lab_ops.find_comfy_dir(lab_root), "user", "default", "workflows")
+    cat_seg = "".join(c for c in str(wf.get("category_name") or "General") if c not in '<>:"/\\|?*').strip() or "General"
+    sub_seg = "".join(c for c in str(wf.get("subcategory_name") or "") if c not in '<>:"/\\|?*').strip()
+
+    dest_dir = os.path.join(comfy_wf_root, "Shubz-Lab", cat_seg, sub_seg) if sub_seg else os.path.join(comfy_wf_root, "Shubz-Lab", cat_seg)
+    os.makedirs(dest_dir, exist_ok=True)
+
+    # Archive previous versions of this same workflow into _backups/
+    backed_up: List[str] = []
+    backup_dir = os.path.join(comfy_wf_root, "_backups")
+    prefix = (safe_name + " v").lower()
+    unversioned = (safe_name + ".json").lower()
+    for entry in os.scandir(dest_dir):
+        if not entry.is_file() or not entry.name.lower().endswith(".json"):
+            continue
+        low = entry.name.lower()
+        if low.startswith(prefix) or low == unversioned:
+            os.makedirs(backup_dir, exist_ok=True)
+            stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            dst_bk = os.path.join(backup_dir, f"{stamp}_{entry.name}")
+            shutil.move(entry.path, dst_bk)
+            backed_up.append(entry.name)
+
+    target_file = os.path.join(dest_dir, f"{safe_name} {ver}.json")
+    with open(target_file, "wb") as f:
+        f.write(raw)
+
+    installed_wfs = load_installed_workflows()
+    installed_wfs[wid] = {
+        "version": ver,
+        "name": safe_name,
+        "path": target_file,
+        "installed_at": datetime.now().isoformat(),
+    }
+    save_installed_workflows(installed_wfs)
+
+    return {
+        "success": True,
+        "workflow_id": wid,
+        "version": ver,
+        "target_file": target_file,
+        "backed_up": backed_up,
     }
 
 

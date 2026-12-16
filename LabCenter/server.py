@@ -161,7 +161,7 @@ engine = DownloadEngine(
     use_hf_engine=CURRENT_SETTINGS["use_hf_engine"],
 )
 
-app = FastAPI(title="ComfyUI Lab Center", version="4.1")
+app = FastAPI(title="ComfyUI Lab Center", version="4.2")
 
 
 @app.middleware("http")
@@ -392,6 +392,23 @@ class SelfUpdateRequest(BaseModel):
 def api_updates_self_update(req: SelfUpdateRequest):
     return updates_manager.apply_labcenter_update(
         LAB_ROOT, req.download_url, access_key=CURRENT_SETTINGS.get("updates_access_key", "")
+    )
+
+
+class StoreWorkflowReq(BaseModel):
+    workflow: dict
+
+
+@app.post("/api/updates/workflow-details")
+def api_updates_workflow_details(req: StoreWorkflowReq):
+    cat = load_catalog_with_status()
+    return updates_manager.inspect_store_workflow_models(req.workflow, cat.get("models", []), locations_mgr)
+
+
+@app.post("/api/updates/install-workflow")
+def api_updates_install_workflow(req: StoreWorkflowReq):
+    return updates_manager.install_single_workflow(
+        LAB_ROOT, req.workflow, access_key=CURRENT_SETTINGS.get("updates_access_key", "")
     )
 
 

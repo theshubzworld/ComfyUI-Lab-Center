@@ -333,6 +333,113 @@ class TestLabCenterCore(unittest.TestCase):
             finally:
                 updates_manager.INSTALLED_PACKS_PATH = prev_inst
 
+    def test_14_versioned_workflow_store_diff_ai_and_install(self):
+        """Verify Category/Sub-Category store publishing, JSON diff, AI Smart-Diff, and backup-safe client install."""
+        admin_dir = os.path.join(KIT_ROOT, "AdminPublisher")
+        sys.path.insert(0, admin_dir)
+        import ai_writer  # type: ignore
+        import store_manager  # type: ignore
+
+        wf_v1 = json.dumps({
+            "nodes": [
+                {"type": "CheckpointLoaderSimple", "widgets_values": ["flux1-dev.safetensors"]},
+                {"type": "VAELoader", "widgets_values": ["ae.safetensors"]},
+            ]
+        })
+        wf_v2 = json.dumps({
+            "nodes": [
+                {"type": "CheckpointLoaderSimple", "widgets_values": ["flux1-dev.safetensors"]},
+                {"type": "VAELoader", "widgets_values": ["ae.safetensors"]},
+                {"type": "LoraLoader", "widgets_values": ["qwen21_turbo_v1.safetensors"]},
+            ]
+        })
+
+        prev_inst_wf = updates_manager.INSTALLED_WORKFLOWS_PATH
+        with tempfile.TemporaryDirectory() as td:
+            store_dir = os.path.join(td, "WorkflowStore")
+            lab_root = os.path.join(td, "ClientComfy")
+            os.makedirs(os.path.join(lab_root, "ComfyUI", "models"))
+            open(os.path.join(lab_root, "ComfyUI", "main.py"), "w").close()
+            updates_manager.INSTALLED_WORKFLOWS_PATH = os.path.join(td, "installed_workflows.json")
+            try:
+                # 1. Publish v1.0
+                r1 = store_manager.publish_workflow(
+                    store_dir=store_dir,
+                    workflow_id="",
+                    name="Qwen 2.1 Face Swap",
+                    category_name="Face Swap",
+                    subcategory_name="Qwen 2.1",
+                    version="v1.0",
+                    json_content=wf_v1,
+                    changelog="Initial release.",
+                    description="Base face swap",
+                    guide_md="Run on 8GB+ VRAM.",
+                    show_guide=True,
+                    min_vram_gb=8,
+                )
+                self.assertTrue(r1["success"])
+                self.assertEqual(r1["next_minor"], "v1.1")
+                wf_id = r1["workflow"]["id"]
+
+                # Install v1.0 on client
+                cat = store_manager.load_store_catalog(store_dir)
+                wf_obj = dict(cat["workflows"][0])
+                wf_obj["base_url"] = store_dir
+                wf_obj["latest_file"] = wf_obj["versions"][-1]["file"]
+                inst1 = updates_manager.install_single_workflow(lab_root, wf_obj)
+                self.assertTrue(inst1["success"])
+                self.assertTrue(os.path.isfile(inst1["target_file"]))
+                self.assertTrue(inst1["target_file"].endswith("Qwen 2.1 Face Swap v1.0.json"))
+
+                # 2. Diff + AI release notes for v1.1
+                _, prev_v, prev_json = store_manager.read_previous_workflow_json(store_dir, cat, wf_id)
+                ai_res = ai_writer.generate_release_notes(
+                    "smart_diff", "", "",
+                    {
+                        "name": "Qwen 2.1 Face Swap",
+                        "category_name": "Face Swap",
+                        "subcategory_name": "Qwen 2.1",
+                        "version": "v1.1",
+                        "previous_version": prev_v["version"],
+                        "previous_changelog": prev_v["changelog"],
+                        "hint": "added turbo lora for faster renders",
+                        "min_vram_gb": 8,
+                    },
+                    prev_json, wf_v2,
+                )
+                self.assertTrue(ai_res["success"])
+                self.assertIn("qwen21_turbo_v1.safetensors", ai_res["diff"]["added_models"])
+                self.assertIn("LoraLoader", ai_res["diff"]["added_nodes"])
+
+                # 3. Publish v1.1 & update client -> verifies v1.0 moves to _backups/
+                r2 = store_manager.publish_workflow(
+                    store_dir=store_dir,
+                    workflow_id=wf_id,
+                    name="Qwen 2.1 Face Swap",
+                    category_name="Face Swap",
+                    subcategory_name="Qwen 2.1",
+                    version="v1.1",
+                    json_content=wf_v2,
+                    changelog=ai_res["changelog"],
+                    description=ai_res["description"],
+                    guide_md=ai_res["guide_md"],
+                    show_guide=True,
+                    min_vram_gb=8,
+                )
+                self.assertTrue(r2["success"])
+                self.assertEqual(r2["workflow"]["current_version"], "v1.1")
+
+                wf_obj2 = dict(r2["workflow"])
+                wf_obj2["base_url"] = store_dir
+                wf_obj2["latest_file"] = wf_obj2["versions"][-1]["file"]
+                inst2 = updates_manager.install_single_workflow(lab_root, wf_obj2)
+                self.assertTrue(inst2["success"])
+                self.assertIn("Qwen 2.1 Face Swap v1.0.json", inst2["backed_up"])
+                self.assertFalse(os.path.exists(inst1["target_file"]), "Old v1.0 should be archived to _backups/")
+                self.assertTrue(os.path.isfile(inst2["target_file"]))
+            finally:
+                updates_manager.INSTALLED_WORKFLOWS_PATH = prev_inst_wf
+
 
 if __name__ == "__main__":
     suite = unittest.defaultTestLoader.loadTestsFromTestCase(TestLabCenterCore)

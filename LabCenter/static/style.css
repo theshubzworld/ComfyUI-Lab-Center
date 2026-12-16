@@ -2912,3 +2912,53 @@ textarea {
   margin-top: auto;
   padding-top: 6px;
 }
+
+/* ================= WORKFLOW DETAIL MODAL (V4.2) ================= */
+.wfd-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wfd-section h4 {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-dim);
+}
+
+.wfd-prose {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-main);
+  line-height: 1.55;
+}
+
+.wfd-guide-box {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-recessed);
+  border: 1px solid var(--border);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  white-space: pre-wrap;
+  line-height: 1.6;
+}
+
+.wfd-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wfd-hist-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
