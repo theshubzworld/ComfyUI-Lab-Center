@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <defs>
+    <radialGradient id="bg" cx="35%" cy="28%" r="72%">
+      <stop offset="0%" stop-color="#18222c"/>
+      <stop offset="55%" stop-color="#0d1117"/>
+      <stop offset="100%" stop-color="#07090d"/>
+    </radialGradient>
+    <linearGradient id="ring" x1="20" y1="20" x2="236" y2="236" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34d399"/>
+      <stop offset="55%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#22d3ee"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="64" y1="68" x2="194" y2="190" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6ee7b7"/>
+      <stop offset="100%" stop-color="#38bdf8"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Pure circular emblem on transparent background (no square box) -->
+  <circle cx="128" cy="128" r="118" fill="url(#bg)"/>
+  <circle cx="128" cy="128" r="114" stroke="url(#ring)" stroke-width="8"/>
+  <circle cx="128" cy="128" r="96" stroke="#34d399" stroke-opacity="0.16" stroke-width="2"/>
+
+  <!-- ComfyUI Node Graph Constellation -->
+  <path d="M84 90 C112 90, 114 128, 138 128" stroke="url(#edge)" stroke-width="9" stroke-linecap="round"/>
+  <path d="M84 166 C112 166, 114 128, 138 128" stroke="url(#edge)" stroke-width="9" stroke-linecap="round"/>
+  <path d="M138 128 L178 96" stroke="url(#edge)" stroke-width="9" stroke-linecap="round"/>
+  <path d="M138 128 L178 160" stroke="url(#edge)" stroke-width="9" stroke-linecap="round"/>
+
+  <!-- Input Nodes -->
+  <circle cx="80" cy="90" r="15" fill="#0d1117" stroke="#34d399" stroke-width="7"/>
+  <circle cx="80" cy="166" r="15" fill="#0d1117" stroke="#22d3ee" stroke-width="7"/>
+
+  <!-- Core Hub Node -->
+  <circle cx="136" cy="128" r="20" fill="#10b981"/>
+  <circle cx="136" cy="128" r="9" fill="#ecfdf5"/>
+
+  <!-- Output Nodes -->
+  <circle cx="180" cy="94" r="14" fill="#34d399"/>
+  <circle cx="180" cy="162" r="14" fill="#38bdf8"/>
+</svg>

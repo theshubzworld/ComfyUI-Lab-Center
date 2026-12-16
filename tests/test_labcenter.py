@@ -1,0 +1,340 @@
+"""
+Automated Regression Test Suite for ComfyUI Lab Control Center (LAB_UNIVERSAL_KIT).
+Run using ComfyUI's embedded Python:
+  python.exe tests/test_labcenter.py
+"""
+import json
+import os
+import sys
+import tempfile
+import unittest
+
+KIT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LABCENTER_DIR = os.path.join(KIT_ROOT, "LabCenter")
+sys.path.insert(0, LABCENTER_DIR)
+
+import build_catalog  # noqa: E402
+import lab_ops  # noqa: E402
+import locations_manager as lm  # noqa: E402
+import model_tools  # noqa: E402
+import updates_manager  # noqa: E402
+
+
+class TestLabCenterCore(unittest.TestCase):
+    def test_01_clean_master_kit_gate(self):
+        """Master LAB_UNIVERSAL_KIT must NEVER contain personal tokens, runtime JSONs, or caches."""
+        forbidden = ["locations.json", "settings.json", "catalog.json", ".thumb_cache"]
+        for name in forbidden:
+            self.assertFalse(
+                os.path.exists(os.path.join(LABCENTER_DIR, name)),
+                f"Runtime file leaked into master kit: {name}",
+            )
+        token_file = os.path.join(LABCENTER_DIR, "hf_token.txt")
+        if os.path.isfile(token_file):
+            with open(token_file, "r", encoding="utf-8") as f:
+                lines = [ln.strip() for ln in f if ln.strip() and not ln.strip().startswith("#")]
+            self.assertEqual(lines, [], "Personal HF token leaked into master kit hf_token.txt!")
+
+    def test_02_atomic_write_leaves_no_temp_files(self):
+        with tempfile.TemporaryDirectory() as td:
+            p = os.path.join(td, "state.json")
+            lab_ops.atomic_write_json(p, {"workers": 4, "mirror": True})
+            with open(p, "r", encoding="utf-8") as f:
+                self.assertEqual(json.load(f), {"workers": 4, "mirror": True})
+            self.assertEqual(os.listdir(td), ["state.json"])
+
+    def test_03_universal_folder_discovery(self):
+        with tempfile.TemporaryDirectory() as td:
+            os.makedirs(os.path.join(td, "App", "ComfyUI", "models"))
+            os.makedirs(os.path.join(td, "My Custom Workflows"))
+            os.makedirs(os.path.join(td, "Studio Prompts"))
+            os.makedirs(os.path.join(td, "Model Manifests"))
+            self.assertTrue(lab_ops.find_comfy_dir(td).endswith(os.path.join("App", "ComfyUI")))
+            self.assertEqual(os.path.basename(lab_ops.find_root_subdir(td, "workflow")), "My Custom Workflows")
+            self.assertEqual(os.path.basename(lab_ops.find_root_subdir(td, "prompt")), "Studio Prompts")
+            self.assertEqual(os.path.basename(lab_ops.find_root_subdir(td, "model")), "Model Manifests")
+
+    def test_04_yaml_generation_resolves_root_and_blocks_custom_nodes(self):
+        with tempfile.TemporaryDirectory() as td:
+            lab_root = os.path.join(td, "LabV999")
+            comfy_dir = os.path.join(lab_root, "App", "ComfyUI")
+            os.makedirs(os.path.join(comfy_dir, "models", "checkpoints"))
+
+            ext_root = os.path.join(td, "OldComfy")
+            os.makedirs(os.path.join(ext_root, "models", "checkpoints"))
+            os.makedirs(os.path.join(ext_root, "models", "loras"))
+            os.makedirs(os.path.join(ext_root, "models", "ultralytics", "bbox"))
+            os.makedirs(os.path.join(ext_root, "custom_nodes", "rgthree"))
+
+            # Intentionally pass ComfyUI ROOT instead of models/ to verify auto-resolution
+            locs = [
+                {"id": "loc-default", "name": "Primary", "path": os.path.join(comfy_dir, "models"), "is_primary": True, "scan_enabled": True},
+                {"id": "loc-2", "name": "OldComfy", "path": ext_root, "is_primary": False, "scan_enabled": True},
+            ]
+            res = lab_ops.sync_extra_model_paths(lab_root, locs)
+            self.assertTrue(res["success"])
+            self.assertEqual(res["linked_count"], 1)
+            with open(res["yaml_path"], "r", encoding="utf-8") as f:
+                content = f.read()
+            self.assertIn("models/checkpoints/", content)
+            self.assertIn("ultralytics_bbox: models/ultralytics/bbox/", content)
+            self.assertNotIn("custom_nodes:", content)
+
+            import yaml  # type: ignore
+            parsed = yaml.safe_load(content)
+            self.assertEqual(len(parsed), 1)
+            sec = next(iter(parsed.values()))
+            self.assertTrue(os.path.isdir(sec["base_path"]))
+
+    def test_05_smart_location_names(self):
+        self.assertEqual(lm._smart_location_name(r"D:\AI\ComfyUI v362\App\ComfyUI\models"), "ComfyUI v362")
+        self.assertEqual(lm._smart_location_name(r"D:\AI\LAB\v364\App\ComfyUI\models"), "v364")
+        self.assertEqual(lm._smart_location_name(r"D:\AI\ComfyUIEXE\models"), "ComfyUIEXE")
+
+    def test_06_yaml_chain_discovery(self):
+        with tempfile.TemporaryDirectory() as td:
+            ext_big = os.path.join(td, "BigModels", "models")
+            os.makedirs(os.path.join(ext_big, "loras"))
+            v362_comfy = os.path.join(td, "ComfyUI v362", "App", "ComfyUI")
+            os.makedirs(os.path.join(v362_comfy, "models"))
+            with open(os.path.join(v362_comfy, "extra_model_paths.yaml"), "w", encoding="utf-8") as f:
+                f.write(f"other_ui:\n    base_path: {os.path.join(td, 'BigModels').replace(os.sep, '/')}/\n    loras: models/loras/\n")
+
+            mgr = lm.LocationsManager.__new__(lm.LocationsManager)
+            mgr.locations = [
+                {"id": "loc-default", "name": "Primary", "path": os.path.join(td, "V366", "models")},
+                {"id": "loc-2", "name": "ComfyUI v362", "path": os.path.join(v362_comfy, "models")},
+            ]
+            imports = mgr.discover_yaml_chain_locations()
+            self.assertEqual(len(imports), 1)
+            self.assertEqual(imports[0]["name"], "BigModels")
+            self.assertEqual(os.path.normcase(imports[0]["path"]), os.path.normcase(ext_big))
+
+    def test_07_gallery_path_traversal_blocked(self):
+        with tempfile.TemporaryDirectory() as td:
+            out_dir = os.path.join(td, "App", "ComfyUI", "output")
+            os.makedirs(out_dir)
+            secret = os.path.join(td, "secret.txt")
+            with open(secret, "w", encoding="utf-8") as f:
+                f.write("topsecret")
+            self.assertIsNone(lab_ops.resolve_gallery_file(td, "output", "../../../secret.txt"))
+
+    def test_08_workflow_json_scanner_and_dedup(self):
+        sample_wf = json.dumps({
+            "nodes": [
+                {"type": "CheckpointLoaderSimple", "widgets_values": ["flux1-dev.safetensors"]},
+                {"type": "VAELoader", "widgets_values": ["ae.safetensors"]},
+            ]
+        })
+        with tempfile.TemporaryDirectory() as td:
+            os.makedirs(os.path.join(td, "vae"))
+            with open(os.path.join(td, "vae", "ae.safetensors"), "wb") as f:
+                f.write(b"0" * 1024)
+            mgr = lm.LocationsManager.__new__(lm.LocationsManager)
+            mgr.locations = [{"id": "loc-default", "name": "Primary", "path": td, "is_primary": True, "scan_enabled": True}]
+            mgr.search_all_locations = True
+            mgr._indexes = {}
+            mgr._stats = {}
+            mgr.rebuild_all_indexes()
+
+            cat_models = [
+                {"key": "checkpoints/flux1-dev.safetensors", "filename": "flux1-dev.safetensors", "folder": "checkpoints", "size_bytes": 1000, "url": "https://huggingface.co/example/flux1-dev.safetensors"},
+                {"key": "vae/ae.safetensors", "filename": "ae.safetensors", "folder": "vae", "size_bytes": 1024, "url": "https://huggingface.co/example/ae.safetensors"},
+            ]
+            res = model_tools.scan_workflow_json_models(sample_wf, cat_models, mgr)
+            self.assertTrue(res["success"])
+            self.assertEqual(len(res["ready"]), 1)
+            self.assertEqual(len(res["in_catalog"]), 1)
+
+    def test_09_frontend_modules_present(self):
+        static_dir = os.path.join(LABCENTER_DIR, "static")
+        for rel in (
+            "index.html",
+            "style.css",
+            "logo.png",
+            "favicon.ico",
+            "icon.ico",
+            "icon-sage.ico",
+            os.path.join("js", "main.js"),
+            os.path.join("js", "store.js"),
+            os.path.join("js", "launchpad.js"),
+            os.path.join("js", "models.js"),
+            os.path.join("js", "libraries.js"),
+            os.path.join("js", "gallery.js"),
+            os.path.join("js", "updates.js"),
+            os.path.join("js", "maintenance.js"),
+        ):
+            self.assertTrue(os.path.isfile(os.path.join(static_dir, rel)), f"Missing static asset: {rel}")
+
+    def test_10_smart_hf_downloader_companion_node(self):
+        """SmartDownloader companion hook skips models present in external locations & respects mirror/blob URLs."""
+        node_init = os.path.join(KIT_ROOT, "CustomNodes", "z_ComfyUI_Lab_SmartDownloader", "__init__.py")
+        self.assertTrue(os.path.isfile(node_init), "Missing z_ComfyUI_Lab_SmartDownloader/__init__.py")
+
+        import importlib.util
+        import types
+
+        with tempfile.TemporaryDirectory() as td:
+            local_models = os.path.join(td, "V999", "App", "ComfyUI", "models")
+            ext_models = os.path.join(td, "ExternalDrive", "models")
+            os.makedirs(os.path.join(local_models, "vae"))
+            os.makedirs(os.path.join(ext_models, "loras", "FLUX"))
+            os.makedirs(os.path.join(td, "V999", "LabCenter"))
+
+            # Put a valid 40KB dummy weight inside external nested subfolder loras/FLUX/
+            ext_lora = os.path.join(ext_models, "loras", "FLUX", "already_have_me.safetensors")
+            with open(ext_lora, "wb") as f:
+                f.write(b"0" * 40960)
+
+            with open(os.path.join(td, "V999", "LabCenter", "locations.json"), "w", encoding="utf-8") as f:
+                json.dump(
+                    {
+                        "locations": [
+                            {"id": "loc-default", "name": "Primary", "path": local_models, "is_primary": True, "scan_enabled": True},
+                            {"id": "loc-2", "name": "ExternalDrive", "path": ext_models, "is_primary": False, "scan_enabled": True},
+                        ]
+                    },
+                    f,
+                )
+
+            # Stub ComfyUI's folder_paths module cleanly for unit testing
+            fake_fp = types.ModuleType("folder_paths")
+            fake_fp.base_path = os.path.join(td, "V999", "App", "ComfyUI")
+            fake_fp.models_dir = local_models
+            fake_fp.get_folder_paths = lambda k: [os.path.join(local_models, k)] if os.path.isdir(os.path.join(local_models, k)) else []
+            prev_fp = sys.modules.get("folder_paths")
+            sys.modules["folder_paths"] = fake_fp
+            try:
+                spec = importlib.util.spec_from_file_location("smart_dl_test", node_init)
+                mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(mod)
+
+                found = mod.find_existing_model_anywhere("loras", "already_have_me.safetensors")
+                self.assertIsNotNone(found, "Expected SmartDownloader to find model in ExternalDrive/models/loras/FLUX!")
+                self.assertEqual(os.path.normcase(found[0]), os.path.normcase(ext_lora))
+                self.assertEqual(found[2], "ExternalDrive")
+
+                # Verify /blob/ -> /resolve/ and mirror rewrite
+                self.assertEqual(
+                    mod._clean_hf_url("https://huggingface.co/a/b/blob/main/x.safetensors", use_mirror=True),
+                    "https://hf-mirror.com/a/b/resolve/main/x.safetensors",
+                )
+            finally:
+                if prev_fp is not None:
+                    sys.modules["folder_paths"] = prev_fp
+                else:
+                    sys.modules.pop("folder_paths", None)
+
+    def test_11_no_app_portable_and_flat_layouts(self):
+        """Verify universal ComfyUI & Python discovery for No-App Portable and Flat root installs."""
+        with tempfile.TemporaryDirectory() as td:
+            # Layout A: Official ComfyUI Portable (no App/ folder)
+            port = os.path.join(td, "ComfyUI_Portable")
+            os.makedirs(os.path.join(port, "ComfyUI"))
+            os.makedirs(os.path.join(port, "python_embeded"))
+            open(os.path.join(port, "ComfyUI", "main.py"), "w").close()
+            open(os.path.join(port, "python_embeded", "python.exe"), "w").close()
+
+            self.assertEqual(os.path.normcase(lab_ops.find_comfy_dir(port)), os.path.normcase(os.path.join(port, "ComfyUI")))
+            py_a, emb_a = lab_ops.find_python_exe(port)
+            self.assertTrue(emb_a)
+            self.assertTrue(py_a.lower().endswith(os.path.join("python_embeded", "python.exe")))
+
+            # Layout B: Flat ComfyUI root with .venv
+            flat = os.path.join(td, "ComfyUI_Flat")
+            os.makedirs(os.path.join(flat, ".venv", "Scripts"))
+            open(os.path.join(flat, "main.py"), "w").close()
+            open(os.path.join(flat, ".venv", "Scripts", "python.exe"), "w").close()
+
+            self.assertEqual(os.path.normcase(lab_ops.find_comfy_dir(flat)), os.path.normcase(flat))
+            py_b, emb_b = lab_ops.find_python_exe(flat)
+            self.assertFalse(emb_b)
+            self.assertTrue(py_b.lower().endswith(os.path.join(".venv", "scripts", "python.exe")))
+
+    def test_12_updates_hub_and_sanitized_support_bundle(self):
+        """Verify updates manifest parsing and ensure Support Bundle .zip never leaks HF tokens."""
+        import io
+        import zipfile
+
+        tpl = os.path.join(KIT_ROOT, "updates_manifest_template.json")
+        self.assertTrue(os.path.isfile(tpl))
+
+        # Test manifest parsing against local template (cleanup cache file after)
+        prev_cache = updates_manager.UPDATES_CACHE_PATH
+        with tempfile.TemporaryDirectory() as td:
+            updates_manager.UPDATES_CACHE_PATH = os.path.join(td, ".updates_cache.json")
+            try:
+                feed = updates_manager.fetch_updates_feed(manifest_url=tpl)
+                self.assertTrue(feed["success"])
+                self.assertGreaterEqual(len(feed["announcements"]), 1)
+                self.assertGreaterEqual(len(feed["workflow_packs"]), 2)
+            finally:
+                updates_manager.UPDATES_CACHE_PATH = prev_cache
+
+            # Test sanitized Support Bundle .zip
+            os.makedirs(os.path.join(td, "ComfyUI", "models"))
+            open(os.path.join(td, "ComfyUI", "main.py"), "w").close()
+            zip_bytes = updates_manager.build_support_bundle_zip(
+                td,
+                [{"id": "loc-default", "name": "Primary", "path": os.path.join(td, "ComfyUI", "models"), "is_primary": True, "scan_enabled": True}],
+                has_hf_token=True,
+            )
+            with zipfile.ZipFile(io.BytesIO(zip_bytes), "r") as zf:
+                names = set(zf.namelist())
+                self.assertIn("setup_doctor.json", names)
+                self.assertIn("system_info.json", names)
+                self.assertIn("comfyui_log_tail.txt", names)
+                self.assertNotIn("hf_token.txt", names)
+
+    def test_13_git_clone_support_and_gitignore(self):
+        """Verify .gitignore blocks runtime/token leaks and git-backed workflow pack clone/pull works."""
+        gi = os.path.join(KIT_ROOT, ".gitignore")
+        self.assertTrue(os.path.isfile(gi))
+        with open(gi, "r", encoding="utf-8") as f:
+            gi_text = f.read()
+        for pattern in ("LabCenter/locations.json", "LabCenter/settings.json", "LabCenter/hf_token.txt", "LabCenter/.thumb_cache/"):
+            self.assertIn(pattern, gi_text)
+
+        git_exe = lab_ops.find_git_exe(KIT_ROOT)
+        if not git_exe:
+            self.skipTest("git.exe not available in test environment")
+
+        prev_inst = updates_manager.INSTALLED_PACKS_PATH
+        with tempfile.TemporaryDirectory() as td:
+            updates_manager.INSTALLED_PACKS_PATH = os.path.join(td, "installed_packs.json")
+            try:
+                # Create a local source git repo containing a workflow .json
+                src_repo = os.path.join(td, "wf_pack_src")
+                os.makedirs(src_repo)
+                with open(os.path.join(src_repo, "demo_workflow.json"), "w", encoding="utf-8") as f:
+                    f.write('{"nodes": []}')
+                updates_manager._run_git(git_exe, ["init"], src_repo)
+                updates_manager._run_git(git_exe, ["config", "user.email", "test@shubz.local"], src_repo)
+                updates_manager._run_git(git_exe, ["config", "user.name", "ShubzTest"], src_repo)
+                updates_manager._run_git(git_exe, ["add", "."], src_repo)
+                updates_manager._run_git(git_exe, ["commit", "-m", "initial"], src_repo)
+
+                lab_root = os.path.join(td, "MockLab")
+                os.makedirs(os.path.join(lab_root, "ComfyUI", "models"))
+                open(os.path.join(lab_root, "ComfyUI", "main.py"), "w").close()
+
+                pack = {
+                    "id": "demo-git-pack",
+                    "name": "Demo Git Pack",
+                    "version": "1.0.0",
+                    "folder_name": "DemoGitPack",
+                    "git_url": src_repo,
+                }
+                res = updates_manager.install_workflow_pack(lab_root, pack)
+                self.assertTrue(res["success"], f"Git pack install failed: {res}")
+                self.assertEqual(res["mode"], "git")
+                self.assertIn("demo_workflow.json", res["json_workflows"])
+            finally:
+                updates_manager.INSTALLED_PACKS_PATH = prev_inst
+
+
+if __name__ == "__main__":
+    suite = unittest.defaultTestLoader.loadTestsFromTestCase(TestLabCenterCore)
+    runner = unittest.TextTestRunner(verbosity=2)
+    result = runner.run(suite)
+    sys.exit(0 if result.wasSuccessful() else 1)

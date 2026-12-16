@@ -1,0 +1,17 @@
+# Runtime & machine-specific files (NEVER commit or overwrite on git pull)
+LabCenter/locations.json
+LabCenter/settings.json
+LabCenter/hf_token.txt
+LabCenter/catalog.json
+LabCenter/installed_packs.json
+LabCenter/.updates_cache.json
+LabCenter/.thumb_cache/
+LabCenter/models/
+
+# Python & OS artifacts
+**/__pycache__/
+*.py[cod]
+*.tmp.*
+.DS_Store
+Thumbs.db
+_backup_bats/

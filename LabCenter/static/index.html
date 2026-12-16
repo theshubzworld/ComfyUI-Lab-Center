@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ComfyUI Lab — Studio Control Center</title>
+  <link rel="icon" type="image/png" href="/static/favicon.png?v=4.0">
+  <link rel="shortcut icon" href="/static/favicon.ico?v=4.0">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('comfylab-theme') || 'dark';
+        document.documentElement.setAttribute('data-theme', t);
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="/static/style.css?v=5.0">
+</head>
+<body class="studio-body">
+  <div class="studio-shell">
+
+    <!-- LEFT SIDEBAR -->
+    <aside class="studio-sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-logo-wrap">
+          <img src="/static/logo.png?v=4.3" alt="ComfyUI Lab" class="brand-logo-img" width="34" height="34">
+        </div>
+        <div class="brand-text">
+          <div class="brand-title-row">
+            <span class="brand-name">ComfyUI Lab</span>
+            <span class="version-tag" id="hdr-version">Universal</span>
+          </div>
+          <span class="brand-sub">Studio Control Center</span>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="sidebar-section-label">Studio</div>
+        <button class="tab-item active" data-tab="launchpad">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <span>Launchpad</span>
+        </button>
+        <button class="tab-item" data-tab="models">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+          <span>Models &amp; Workflows</span>
+          <span class="tab-count" id="badge-models-nav">0</span>
+        </button>
+        <button class="tab-item" data-tab="libraries">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+          <span>Model Libraries</span>
+          <span class="tab-count" id="badge-loc-count">1</span>
+        </button>
+        <button class="tab-item" data-tab="gallery">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+          <span>Gallery</span>
+          <span class="tab-count" id="badge-gallery-count">0</span>
+        </button>
+        <button class="tab-item" data-tab="updates">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>Updates &amp; Hub</span>
+          <span class="tab-count" id="badge-updates-count" style="display:none;">0</span>
+        </button>
+        <button class="tab-item" data-tab="maintenance">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+          <span>Maintenance &amp; Support</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <a href="http://127.0.0.1:8188" target="_blank" rel="noopener" class="sidebar-open-comfy" id="sidebar-comfy-link">
+          <span style="display:inline-flex; align-items:center; gap:8px;">
+            <span class="status-dot" id="sidebar-comfy-dot"></span>
+            <span>Open ComfyUI :8188</span>
+          </span>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+        </a>
+        <div class="sidebar-support">
+          <span>Discord Support</span>
+          <code>shubzcafe</code>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN VIEWPORT -->
+    <div class="studio-main">
+
+      <!-- TOP UTILITY BAR -->
+      <header class="studio-topbar">
+        <div class="topbar-left">
+          <span class="lab-status-pill" id="lab-comfy-status">Checking...</span>
+          <span class="topbar-root" id="lab-root-label" title="Detected Lab Root">Detecting...</span>
+        </div>
+
+        <div class="topbar-right">
+          <div class="storage-pill storage-pill-clickable" id="topbar-target-pill" title="Active Download Folder (click to manage)">
+            <span class="storage-dot"></span>
+            <span>Downloads: <strong id="hdr-target-folder">ComfyUI Models</strong></span>
+            <span class="sep">|</span>
+            <span id="hdr-drive">D:</span>
+            <strong id="hdr-free-gb">-- GB</strong>
+            <span>free</span>
+          </div>
+
+          <button class="icon-btn" id="btn-theme-toggle" title="Switch Dark / Light Theme">
+            <svg id="theme-icon-sun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+            <svg id="theme-icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none;"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <span id="theme-label">Light</span>
+          </button>
+
+          <button class="icon-btn" id="btn-open-settings" title="Downloader Settings">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- GLOBAL YAML-DIRTY RESTART BANNER -->
+      <div class="yaml-dirty-banner" id="yaml-dirty-banner" style="display:none;">
+        <div class="yaml-dirty-text">
+          <strong>Model paths updated in <code>extra_model_paths.yaml</code></strong>
+          <span>ComfyUI only reads model paths on startup. Restart ComfyUI to load your updated libraries.</span>
+        </div>
+        <button class="btn lab-btn-emerald btn-sm" id="btn-banner-restart-comfy">Restart ComfyUI Now</button>
+      </div>
+
+      <!-- WORKSPACE CONTENT -->
+      <main class="main-content">
+
+        <!-- ==================== 1. LAUNCHPAD ==================== -->
+        <section class="tab-panel active" id="tab-panel-launchpad">
+          <div class="lab-telemetry-strip">
+            <div class="lab-stat-tile">
+              <div class="lab-stat-icon emerald">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></svg>
+              </div>
+              <div class="lab-stat-body">
+                <span class="lab-stat-label">Graphics GPU</span>
+                <strong class="lab-stat-val" id="spec-gpu">Detecting...</strong>
+              </div>
+            </div>
+            <div class="lab-stat-tile">
+              <div class="lab-stat-icon blue">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+              </div>
+              <div class="lab-stat-body">
+                <span class="lab-stat-label">Dedicated VRAM</span>
+                <strong class="lab-stat-val" id="spec-vram">—</strong>
+              </div>
+            </div>
+            <div class="lab-stat-tile">
+              <div class="lab-stat-icon purple">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"/><line x1="6" y1="10" x2="6" y2="14"/><line x1="10" y1="10" x2="10" y2="14"/><line x1="14" y1="10" x2="14" y2="14"/><line x1="18" y1="10" x2="18" y2="14"/></svg>
+              </div>
+              <div class="lab-stat-body">
+                <span class="lab-stat-label">System RAM</span>
+                <strong class="lab-stat-val" id="spec-ram">—</strong>
+              </div>
+            </div>
+            <div class="lab-stat-tile">
+              <div class="lab-stat-icon amber">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+              </div>
+              <div class="lab-stat-body">
+                <span class="lab-stat-label">Lab Drive Storage</span>
+                <strong class="lab-stat-val" id="spec-disk">—</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="lab-cockpit-grid">
+            <div class="lab-card lab-launcher-card">
+              <div class="lab-card-hdr">
+                <div>
+                  <h2>Launch ComfyUI</h2>
+                  <span class="hint">Start, restart, or monitor your portable Lab runtime</span>
+                </div>
+                <button class="btn btn-subtle btn-sm" id="btn-lab-refresh">Refresh</button>
+              </div>
+
+              <div class="lab-btn-row">
+                <button class="btn lab-btn-emerald" id="btn-lab-start-sage">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+                  Start (SageAttention)
+                </button>
+                <button class="btn btn-subtle" id="btn-lab-start-std">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                  Start Standard
+                </button>
+                <button class="btn btn-subtle" id="btn-lab-restart">Restart</button>
+                <button class="btn btn-danger-subtle" id="btn-lab-stop">Stop</button>
+              </div>
+
+              <div class="lab-terminal" id="lab-terminal-box">
+                <div class="lab-terminal-bar">
+                  <div class="lab-terminal-left">
+                    <div class="lab-terminal-dots"><span></span><span></span><span></span></div>
+                    <span class="lab-terminal-title">runtime-output (drag bottom edge to resize)</span>
+                  </div>
+                  <div class="lab-terminal-actions">
+                    <button type="button" class="lab-term-btn" id="btn-console-follow">Following Bottom</button>
+                    <button type="button" class="lab-term-btn" id="btn-console-copy">Copy</button>
+                    <button type="button" class="lab-term-btn" id="btn-console-expand">Expand</button>
+                  </div>
+                </div>
+                <pre class="lab-console" id="lab-console-out">Ready. Click Start (SageAttention) or Start Standard to launch ComfyUI.</pre>
+              </div>
+            </div>
+
+            <div class="lab-right-col">
+              <div class="lab-card">
+                <div class="lab-card-hdr">
+                  <div>
+                    <h2>Quick Folders</h2>
+                    <span class="hint">Open Lab directories directly in Explorer</span>
+                  </div>
+                </div>
+                <div class="lab-folder-grid">
+                  <button class="lab-tile-btn" data-open-folder="input">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
+                    <span>Input Images</span>
+                  </button>
+                  <button class="lab-tile-btn" data-open-folder="output">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+                    <span>Output Images</span>
+                  </button>
+                  <button class="lab-tile-btn" data-open-folder="workflows_comfy">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="15" y="3" width="6" height="6" rx="1"/><rect x="9" y="15" width="6" height="6" rx="1"/><path d="M6 9v3a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V9M12 13v2"/></svg>
+                    <span>ComfyUI Workflows</span>
+                  </button>
+                  <button class="lab-tile-btn" data-open-folder="models">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+                    <span>Models Folder</span>
+                  </button>
+                  <button class="lab-tile-btn" data-open-folder="prompts">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg>
+                    <span>Prompts Folder</span>
+                  </button>
+                  <button class="lab-tile-btn" data-open-folder="root">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+                    <span>Lab Root</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="lab-card">
+                <div class="lab-card-hdr">
+                  <div>
+                    <h2>Model Library Readiness</h2>
+                    <span class="hint" id="lab-readiness-sub">Scanning local model catalog...</span>
+                  </div>
+                  <button class="btn btn-subtle btn-sm" id="btn-jump-models">Open Models →</button>
+                </div>
+                <div class="lab-readiness-bar">
+                  <div class="lab-readiness-fill" id="lab-readiness-fill" style="width: 0%;"></div>
+                </div>
+                <div class="lab-readiness-meta">
+                  <span id="lab-readiness-count">0 / 0 models ready</span>
+                  <strong id="lab-readiness-gb">0 / 0 GB</strong>
+                </div>
+              </div>
+
+              <div class="lab-card">
+                <div class="lab-card-hdr">
+                  <div>
+                    <h2>Connected Model Libraries</h2>
+                    <span class="hint">Synced via native <code>extra_model_paths.yaml</code></span>
+                  </div>
+                  <span class="lab-status-pill" id="lab-extra-badge">Local Only</span>
+                </div>
+                <div class="lab-extra-list" id="lab-extra-list"></div>
+                <div class="lab-btn-row">
+                  <button class="btn btn-subtle btn-sm" id="btn-extra-manage">Manage Libraries →</button>
+                  <button class="btn btn-subtle btn-sm" id="btn-jump-doctor">Run Setup Doctor</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 2. MODELS & WORKFLOWS ==================== -->
+        <section class="tab-panel" id="tab-panel-models">
+          <div class="view-header-strip" style="justify-content: space-between;">
+            <div class="view-header-title">
+              <h2>Models &amp; Workflows</h2>
+              <span class="hint" id="strip-total-ready">Ready on disk: 0 / 0 models</span>
+            </div>
+            <div class="lab-btn-row">
+              <button class="btn btn-subtle btn-sm" id="btn-open-custom-dl">+ Paste Custom URL</button>
+              <button class="btn btn-subtle btn-sm" id="btn-open-hf-quick">Find on Hugging Face</button>
+            </div>
+          </div>
+
+          <div class="subtabs-bar" id="models-subtabs">
+            <button class="subtab-btn active" data-subtab="packs">Workflow Packs <span class="tab-badge" id="badge-wf-count">0</span></button>
+            <button class="subtab-btn" data-subtab="all">All Models <span class="tab-badge" id="badge-models-count">0</span></button>
+            <button class="subtab-btn" data-subtab="scanner">Scan Workflow .json <span class="tab-badge" id="badge-wf-files-count">0</span></button>
+            <button class="subtab-btn" data-subtab="queue">Download Queue <span class="tab-badge" id="badge-queue-count">0</span></button>
+          </div>
+
+          <!-- Unified Compact Toolbar (Adapts cleanly between Workflow Packs and All Models) -->
+          <div id="models-toolbar-wrap" class="models-unified-bar">
+            <div class="models-bar-left">
+              <div class="compact-search">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+                <input type="text" id="global-search" placeholder="Filter workflows or models...">
+              </div>
+
+              <!-- Shown on Workflow Packs -->
+              <div class="presets-row" id="packs-presets-wrap">
+                <span class="presets-tag">Presets:</span>
+                <button class="preset-btn" data-preset="essentials">Core</button>
+                <button class="preset-btn" data-preset="flux">FLUX</button>
+                <button class="preset-btn" data-preset="wan">Wan 2.2</button>
+                <button class="preset-btn" data-preset="qwen">Qwen</button>
+                <button class="preset-btn" data-preset="zimage">Z-Image</button>
+              </div>
+
+              <!-- Shown on All Models -->
+              <div id="models-filters-wrap" style="display:none; align-items:center; gap:8px; flex-wrap:wrap;">
+                <select id="select-model-category" class="clean-select" aria-label="Filter by category">
+                  <option value="ALL">All Categories</option>
+                </select>
+                <div class="segmented-status" id="status-filter-bar">
+                  <button class="cat-pill active" data-status-filter="ALL">All</button>
+                  <button class="cat-pill" data-status-filter="MISSING">Missing</button>
+                  <button class="cat-pill" data-status-filter="READY">Ready</button>
+                  <button class="cat-pill" data-status-filter="PARTIAL">Partial</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="models-bar-right">
+              <span class="strip-status-badge" id="strip-storage-badge"></span>
+              <button class="btn btn-subtle btn-sm" id="btn-toggle-all">Select All</button>
+              <button class="btn btn-subtle btn-sm" id="btn-clear-all">Clear</button>
+            </div>
+          </div>
+
+          <!-- Sub-panel A: Workflow Packs -->
+          <div class="subtab-panel active" id="subpanel-packs">
+            <div class="workflows-container" id="workflows-list">
+              <div class="empty-state">Loading workflows...</div>
+            </div>
+          </div>
+
+          <!-- Sub-panel B: All Models -->
+          <div class="subtab-panel" id="subpanel-all">
+            <div class="models-table-card">
+              <div class="table-responsive">
+                <table class="clean-table">
+                  <thead>
+                    <tr>
+                      <th style="width: 36px;"><input type="checkbox" id="chk-models-all"></th>
+                      <th>Model Filename</th>
+                      <th style="width: 165px;">Category</th>
+                      <th style="width: 95px;">Size</th>
+                      <th style="width: 185px;">Status &amp; Location</th>
+                      <th style="width: 155px;">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="models-table-rows"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub-panel C: Scan Workflow .json (Drop OR Pick from 1-WORKFLOWS) -->
+          <div class="subtab-panel" id="subpanel-scanner">
+            <div class="scanner-grid">
+              <div class="lab-card">
+                <div class="lab-card-hdr">
+                  <div>
+                    <h2>Installed Lab Workflows</h2>
+                    <span class="hint">Click any <code>.json</code> workflow in your Lab folder to check installed vs. missing models</span>
+                  </div>
+                </div>
+                <input type="text" id="wf-files-search" class="clean-input" placeholder="Filter installed .json workflows...">
+                <div class="wf-files-list" id="wf-files-list">
+                  <div class="empty-state">Loading installed workflows...</div>
+                </div>
+              </div>
+
+              <div class="lab-card">
+                <div class="lab-card-hdr">
+                  <div>
+                    <h2>Scan Result / Drop External .json</h2>
+                    <span class="hint">Checks every referenced <code>.safetensors</code>, <code>.gguf</code>, <code>.pth</code>, <code>.ckpt</code> across all connected libraries</span>
+                  </div>
+                </div>
+                <label class="wf-dropzone" id="wf-dropzone">
+                  <input type="file" id="input-wf-json-file" accept=".json" style="display:none;">
+                  <strong>Drop any external ComfyUI <code>.json</code> here or click to browse</strong>
+                  <span class="hint">Or click any installed workflow on the left</span>
+                </label>
+                <div id="wf-scan-results" class="hf-results-list"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub-panel D: Download Queue -->
+          <div class="subtab-panel" id="subpanel-queue">
+            <div class="queue-card">
+              <div class="queue-top-bar">
+                <div class="queue-header-stats">
+                  <span class="q-badge" id="q-count-active">0 downloading</span>
+                  <span class="q-badge" id="q-count-queued">0 queued</span>
+                  <span class="q-badge" id="q-count-done">0 done</span>
+                </div>
+                <div class="queue-actions">
+                  <button class="btn btn-subtle" id="btn-queue-pause">Pause All</button>
+                  <button class="btn btn-subtle" id="btn-queue-resume">Resume All</button>
+                  <button class="btn btn-danger-subtle" id="btn-queue-cancel">Cancel All</button>
+                </div>
+              </div>
+              <div class="overall-progress-box">
+                <div class="overall-info-line">
+                  <span id="overall-downloaded-str">0.0 / 0.0 GB</span>
+                  <span class="overall-speed-str" id="overall-speed-str">0.0 MB/s</span>
+                </div>
+                <div class="progress-bar-bg">
+                  <div class="progress-bar-active" id="overall-fill" style="width: 0%;"></div>
+                </div>
+              </div>
+              <div class="jobs-list" id="queue-jobs-container">
+                <div class="empty-state">No downloads active. Select models or workflows to download.</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 3. MODEL LIBRARIES ==================== -->
+        <section class="tab-panel" id="tab-panel-libraries">
+          <div class="locations-dashboard">
+            <div class="view-header-strip" style="justify-content: space-between;">
+              <div class="view-header-title">
+                <h2>Model Libraries &amp; ComfyUI Sync</h2>
+                <span class="hint">Choose where new downloads go, connect unlimited existing model folders, and share them with ComfyUI automatically</span>
+              </div>
+              <div class="lab-btn-row">
+                <button class="btn lab-btn-emerald" id="btn-quick-browse-add">+ Browse &amp; Add Folder</button>
+                <button class="btn btn-subtle" id="btn-verify-comfyui">Verify Live in ComfyUI</button>
+                <button class="btn btn-subtle" id="btn-scan-duplicates">Find Duplicates</button>
+                <button class="btn btn-subtle" id="btn-rescan-all-locations">Re-scan</button>
+              </div>
+            </div>
+
+            <div class="locations-analysis-banner">
+              <div class="banner-icon">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+              </div>
+              <div class="banner-content">
+                <h3 id="loc-banner-title">Model Libraries Summary</h3>
+                <p id="loc-banner-desc">All connected libraries are scanned to skip duplicates and synced to ComfyUI's <code>extra_model_paths.yaml</code>.</p>
+              </div>
+              <div class="banner-action" style="display:flex; gap:8px;">
+                <button class="btn btn-subtle btn-sm" id="btn-lib-open-yaml">Open YAML</button>
+              </div>
+            </div>
+
+            <!-- Live ComfyUI :8188 Verification Panel -->
+            <div class="lab-card" id="live-verify-card" style="display:none;">
+              <div class="lab-card-hdr">
+                <div>
+                  <h2>Live ComfyUI (:8188) Model Verification</h2>
+                  <span class="hint" id="live-verify-subtitle">Checking running ComfyUI instance...</span>
+                </div>
+                <button class="close-btn" id="btn-close-verify">&times;</button>
+              </div>
+              <div class="verify-grid" id="live-verify-grid"></div>
+            </div>
+
+            <!-- YAML Chain Imports (discovered from existing installs like v362) -->
+            <div class="yaml-imports-box" id="yaml-imports-box" style="display:none;">
+              <div class="suggestions-hdr">
+                <span class="suggestions-title">Referenced in your connected installs' <code>extra_model_paths.yaml</code>:</span>
+                <span class="hint">Click to also connect this external model library</span>
+              </div>
+              <div class="suggestions-chips" id="yaml-imports-chips"></div>
+            </div>
+
+            <!-- Auto-Detected ComfyUI Folders -->
+            <div class="suggestions-box" id="suggestions-box" style="display:none;">
+              <div class="suggestions-hdr">
+                <span class="suggestions-title">Detected ComfyUI folders on this PC:</span>
+                <span class="hint">1-click add</span>
+              </div>
+              <div class="suggestions-chips" id="suggestions-chips"></div>
+            </div>
+
+            <!-- Duplicate Cleaner Panel -->
+            <div class="lab-card" id="duplicates-panel" style="display:none;">
+              <div class="lab-card-hdr">
+                <div>
+                  <h2>On-Disk Duplicate Models</h2>
+                  <span class="hint" id="dup-summary">Scanning connected libraries...</span>
+                </div>
+                <button class="close-btn" id="btn-close-duplicates" title="Close">&times;</button>
+              </div>
+              <div class="dup-groups-list" id="dup-groups-list"></div>
+            </div>
+
+            <!-- Section A: Active Download Folder -->
+            <div class="lib-section-hdr">
+              <h3>Active Download Destination</h3>
+              <span class="hint">Exactly 1 folder receives newly downloaded models</span>
+            </div>
+            <div class="locations-cards-grid single-col" id="primary-location-card"></div>
+
+            <!-- Section B: Connected External Libraries -->
+            <div class="lib-section-hdr" style="margin-top: 8px;">
+              <h3>Connected External Model Libraries</h3>
+              <span class="hint">Unlimited folders — automatically synced into <code>extra_model_paths.yaml</code> and skipped during downloads</span>
+            </div>
+            <div class="locations-cards-grid" id="secondary-locations-grid"></div>
+
+            <!-- Manual Path Entry -->
+            <div class="add-location-card">
+              <div class="card-title"><span>Connect Folder by Path (Manual / Custom Label)</span></div>
+              <p class="hint">Use <strong>+ Browse &amp; Add Folder</strong> at the top for 1-click adding, or paste any ComfyUI/models path below.</p>
+              <div class="add-loc-inputs">
+                <div class="input-group" style="flex: 1; min-width: 260px;">
+                  <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px;">
+                    <label>Folder Path (ComfyUI root or models/)</label>
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                      <button type="button" class="btn-text-action" id="btn-browse-loc-path">Browse...</button>
+                      <button type="button" class="btn-text-action" id="btn-paste-loc-path">Paste Path</button>
+                    </div>
+                  </div>
+                  <input type="text" id="tab-input-loc-path" class="clean-input spacious-input" placeholder="e.g. D:\AI GENRATION\ComfyUIEXE\models">
+                </div>
+                <div class="input-group" style="width: 220px;">
+                  <label>Label (Optional)</label>
+                  <input type="text" id="tab-input-loc-name" class="clean-input spacious-input" placeholder="Auto from folder">
+                </div>
+              </div>
+              <div class="add-loc-footer">
+                <div class="checkboxes-row">
+                  <label class="clean-checkbox">
+                    <input type="checkbox" id="tab-chk-loc-primary">
+                    <span>Set as Active Download Destination</span>
+                  </label>
+                  <label class="clean-checkbox">
+                    <input type="checkbox" id="tab-chk-loc-scan" checked>
+                    <span>Scan &amp; share with ComfyUI</span>
+                  </label>
+                </div>
+                <button class="btn lab-btn-emerald" id="tab-btn-add-location">+ Connect Folder</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 4. GALLERY ==================== -->
+        <section class="tab-panel" id="tab-panel-gallery">
+          <div class="lab-card gallery-toolbar">
+            <div class="gallery-toolbar-row">
+              <div class="gallery-source-switch">
+                <button class="gallery-switch-btn active" data-gallery-source="output">Output <span class="tab-count" id="gal-count-output">0</span></button>
+                <button class="gallery-switch-btn" data-gallery-source="input">Input <span class="tab-count" id="gal-count-input">0</span></button>
+              </div>
+              <div class="gallery-toolbar-actions">
+                <div class="compact-search">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+                  <input type="text" id="gallery-search" placeholder="Filter by filename...">
+                </div>
+                <button class="btn btn-subtle btn-sm" id="btn-gallery-refresh">Refresh</button>
+                <button class="btn btn-subtle btn-sm" id="btn-gallery-open-folder">Open Folder</button>
+              </div>
+            </div>
+            <div class="gallery-filter-row">
+              <div class="gallery-type-pills">
+                <button class="cat-pill active" data-gallery-type="all">All</button>
+                <button class="cat-pill" data-gallery-type="image">Images</button>
+                <button class="cat-pill" data-gallery-type="video">Videos</button>
+              </div>
+              <div class="hint mono-hint">
+                <span id="gallery-path-label">Scanning output folder...</span> · <strong id="gallery-showing-label">0 items</strong>
+              </div>
+            </div>
+          </div>
+          <div class="gallery-grid" id="gallery-grid">
+            <div class="empty-state">Loading gallery...</div>
+          </div>
+        </section>
+
+        <!-- ==================== 5. UPDATES & HUB ==================== -->
+        <section class="tab-panel" id="tab-panel-updates">
+          <div class="view-header-strip" style="justify-content: space-between;">
+            <div class="view-header-title">
+              <h2>Updates &amp; Workflow Hub</h2>
+              <span class="hint">Direct announcements, 1-click official workflow pack updates, and Control Center self-updates</span>
+            </div>
+            <div class="lab-btn-row">
+              <button class="btn btn-subtle btn-sm" id="btn-upd-scan-models">Scan Missing Models →</button>
+              <button class="btn lab-btn-emerald btn-sm" id="btn-upd-refresh">Check for Updates</button>
+            </div>
+          </div>
+
+          <div class="lab-setup-grid">
+            <div class="lab-card lab-card-wide">
+              <div class="lab-card-hdr">
+                <div>
+                  <h2>Control Center Status <span class="version-tag" id="upd-current-version">v5.0.0</span> <span class="version-tag" id="upd-git-badge" style="display:none;">git</span></h2>
+                  <span class="hint" id="upd-status-text">Click "Check for Updates" to fetch latest releases &amp; announcements.</span>
+                </div>
+                <div class="lab-btn-row">
+                  <button class="btn lab-btn-emerald btn-sm" id="btn-upd-git-pull" style="display:none;">Git Pull Update</button>
+                  <button class="btn lab-btn-emerald btn-sm" id="btn-upd-self-update" style="display:none;">Update Control Center</button>
+                </div>
+              </div>
+              <div class="add-loc-inputs" style="margin-top: 6px;">
+                <div class="input-group" style="flex: 2; min-width: 260px;">
+                  <label>Updates Manifest URL (GitHub Raw JSON)</label>
+                  <input type="text" id="input-upd-manifest-url" class="clean-input" placeholder="https://raw.githubusercontent.com/theshubzworld/ComfyUI-Lab-Center/main/updates_manifest_template.json">
+                </div>
+                <div class="input-group" style="flex: 1; min-width: 180px;">
+                  <label>VIP Access Key (Optional)</label>
+                  <input type="password" id="input-upd-access-key" class="clean-input" placeholder="Optional private key">
+                </div>
+                <div style="display:flex; align-items:flex-end;">
+                  <button class="btn btn-subtle" id="btn-upd-save-config" type="button">Save Feed</button>
+                </div>
+              </div>
+              <div class="lab-action-msg" id="upd-config-msg"></div>
+            </div>
+
+            <div class="lab-card lab-card-wide">
+              <div class="lab-card-hdr">
+                <div>
+                  <h2>Announcements from Shubz</h2>
+                  <span class="hint">Release notes, new model recommendations, and studio notices</span>
+                </div>
+              </div>
+              <div class="announcements-list" id="upd-announcements-list">
+                <div class="empty-state">Checking announcements...</div>
+              </div>
+            </div>
+
+            <div class="lab-card lab-card-wide">
+              <div class="lab-card-hdr">
+                <div>
+                  <h2>Official Workflow Packs</h2>
+                  <span class="hint">1-click install with automatic backup of previous workflows</span>
+                </div>
+              </div>
+              <div class="packs-grid" id="upd-packs-grid">
+                <div class="empty-state">Checking available workflow packs...</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 6. MAINTENANCE & SUPPORT ==================== -->
+        <section class="tab-panel" id="tab-panel-maintenance">
+          <div class="lab-setup-grid">
+            <!-- Setup Doctor -->
+            <div class="lab-card lab-card-wide">
+              <div class="lab-card-hdr">
+                <div>
+                  <h2>Setup Doctor (Preflight Diagnostics)</h2>
+                  <span class="hint">1-click verification of Python runtime, GPU/VRAM, YAML model paths, storage, and live ComfyUI health</span>
+                </div>
+                <button class="btn lab-btn-emerald btn-sm" id="btn-run-doctor">Run Setup Doctor</button>
+              </div>
+              <div class="doctor-list" id="doctor-list">
+                <div class="empty-state">Click "Run Setup Doctor" to verify this installation.</div>
+              </div>
+            </div>
+
+            <!-- Lab Maintenance -->
+            <div class="lab-card">
+              <div class="lab-card-hdr">
+                <div>
+                  <h2>Lab Maintenance</h2>
+                  <span class="hint">Auto-detects your workflows, prompts, and model manifests</span>
+                </div>
+              </div>
+              <div class="lab-actions-stack">
+                <button class="lab-action-row" id="btn-lab-sync-wf">
+                  <div class="lab-action-row-text">
+                    <strong class="lab-action-title">Sync Workflows</strong>
+                    <span class="lab-action-sub" id="sub-sync-wf">Backup &amp; update ComfyUI workflows</span>
+                  </div>
+                  <span class="lab-action-arrow">→</span>
+                </button>
+                <button class="lab-action-row" id="btn-lab-sync-prompts">
+                  <div class="lab-action-row-text">
+                    <strong class="lab-action-title">Sync Prompts</strong>
+                    <span class="lab-action-sub" id="sub-sync-prompts">Copy Lab prompts into ComfyUI</span>
+                  </div>
+                  <span class="lab-action-arrow">→</span>
+                </button>
+                <button class="lab-action-row" id="btn-lab-shortcuts">
+                  <div class="lab-action-row-text">
+                    <strong class="lab-action-title">Create Desktop Shortcuts</strong>
+                    <span class="lab-action-sub">Control Center, Standard &amp; SageAttention</span>
+                  </div>
+                  <span class="lab-action-arrow">→</span>
+                </button>
+                <button class="lab-action-row" id="btn-lab-rescan-catalog">
+                  <div class="lab-action-row-text">
+                    <strong class="lab-action-title">Rebuild Model Catalog</strong>
+                    <span class="lab-action-sub" id="sub-rescan-catalog">Re-index model manifests from disk</span>
+                  </div>
+                  <span class="lab-action-arrow">→</span>
+                </button>
+              </div>
+              <div class="lab-btn-row" style="margin-top: 4px;">
+                <button class="btn btn-subtle btn-sm" id="btn-extra-sync">Sync YAML Now</button>
+                <button class="btn btn-subtle btn-sm" id="btn-extra-open">Open YAML</button>
+              </div>
+              <div class="lab-action-msg" id="lab-tools-msg"></div>
+            </div>
+
+            <!-- Inline Settings -->
+            <div class="lab-card">
+              <div class="lab-card-hdr">
+                <div>
+                  <h2>Downloader Settings</h2>
+                  <span class="hint">Automatically persisted to <code>settings.json</code> &amp; <code>hf_token.txt</code></span>
+                </div>
+              </div>
+              <div class="setting-row">
+                <div class="row-flex">
+                  <label>Parallel Downloads Concurrency</label>
+                  <span class="setting-slider-badge"><strong id="inline-workers-val">3</strong> Concurrent</span>
+                </div>
+                <input type="range" id="inline-workers" min="1" max="6" value="3" class="clean-slider">
+              </div>
+              <div class="setting-row">
+                <div class="row-flex">
+                  <label>Hugging Face Token (Optional)</label>
+                  <button class="btn-text-action" id="btn-inline-token-vis" type="button">Show Token</button>
+                </div>
+                <input type="password" id="inline-hf-token" class="clean-input spacious-input" placeholder="hf_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx">
+              </div>
+              <div class="setting-mirror-card">
+                <label class="clean-checkbox">
+                  <input type="checkbox" id="inline-use-mirror">
+                  <div class="checkbox-text-group">
+                    <span class="cb-title">Use HF Fast Mirror (<code>hf-mirror.com</code>)</span>
+                    <span class="cb-desc">Speeds up downloads if HuggingFace.co is slow or throttled.</span>
+                  </div>
+                </label>
+              </div>
+              <div class="lab-btn-row" style="justify-content: space-between; align-items: center;">
+                <span class="lab-action-msg" id="inline-settings-msg"></span>
+                <button class="btn lab-btn-emerald" id="btn-inline-save-settings" type="button">Save Settings</button>
+              </div>
+            </div>
+
+            <!-- ComfyUI Error Logs & Support -->
+            <div class="lab-card lab-card-wide">
+              <div class="lab-card-hdr">
+                <div>
+                  <h2>ComfyUI Error Logs &amp; Support</h2>
+                  <span class="hint">Discord support: <strong>shubzcafe</strong> · Inspect <code>App\ComfyUI\user\comfyui.log</code></span>
+                </div>
+                <div class="lab-btn-row">
+                  <a class="btn lab-btn-emerald btn-sm" id="btn-export-support-bundle" href="/api/lab/support-bundle" download style="text-decoration:none;">Export Support Bundle (.zip)</a>
+                  <button class="btn btn-subtle btn-sm" id="btn-lab-load-logs">Load Log</button>
+                  <button class="btn btn-subtle btn-sm" id="btn-lab-copy-logs">Copy Last 2000 Lines</button>
+                </div>
+              </div>
+              <div class="lab-terminal">
+                <pre class="lab-console lab-console-lg" id="lab-error-log-out">Click "Load Log" to inspect App\ComfyUI\user\comfyui.log.</pre>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+
+    <!-- Bottom Sticky Action Bar (Models Packs & All Models only) -->
+    <div class="bottom-action-bar" id="bottom-action-bar" style="display: none;">
+      <div class="bar-left">
+        <span class="bar-summary-text">
+          <strong id="bar-count">0</strong> models selected • <strong id="bar-size">0.0 GB</strong>
+        </span>
+        <span class="bar-storage-hint" id="bar-storage-hint"></span>
+      </div>
+      <div class="bar-right" style="display: flex; align-items: center; gap: 14px;">
+        <label class="clean-checkbox" style="font-size: 11.5px; color: var(--text-dim);">
+          <input type="checkbox" id="chk-skip-existing" checked>
+          <span>Auto-skip existing models</span>
+        </label>
+        <button class="btn lab-btn-emerald btn-cta" id="btn-main-download">
+          <span id="btn-main-label">Download Selected</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Gallery Lightbox Modal -->
+    <div class="gallery-lightbox-bg" id="modal-gallery-lightbox">
+      <div class="gallery-lightbox-card">
+        <div class="gallery-lightbox-hdr">
+          <div class="gallery-lightbox-title-wrap">
+            <strong id="lb-filename">image.png</strong>
+            <span class="hint mono-hint" id="lb-meta">—</span>
+          </div>
+          <div class="lab-btn-row">
+            <button class="btn lab-btn-emerald btn-sm" id="lb-btn-to-input">Copy to Input</button>
+            <button class="btn btn-subtle btn-sm" id="lb-btn-reveal">Show in Folder</button>
+            <a class="btn btn-subtle btn-sm" id="lb-btn-download" download>Download</a>
+            <button class="btn btn-danger-subtle btn-sm" id="lb-btn-delete">Delete</button>
+            <button class="close-btn" id="lb-btn-close" title="Close (Esc)">&times;</button>
+          </div>
+        </div>
+        <div class="gallery-lightbox-stage">
+          <button class="lb-nav-btn lb-prev" id="lb-btn-prev" title="Previous (←)">‹</button>
+          <div class="gallery-lightbox-media" id="lb-media-wrap"></div>
+          <button class="lb-nav-btn lb-next" id="lb-btn-next" title="Next (→)">›</button>
+        </div>
+        <div class="gallery-lightbox-ftr">
+          <span class="hint mono-hint" id="lb-counter">1 / 1</span>
+          <span class="lab-action-msg" id="lb-action-msg"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- HF Fallback Search Modal -->
+    <div class="settings-modal-bg" id="modal-hf-search">
+      <div class="settings-card" style="max-width: 680px;">
+        <div class="settings-header">
+          <div class="settings-title-group">
+            <div class="settings-title-row"><h2>Find Working Link on Hugging Face</h2></div>
+            <span class="settings-subtitle">Search live Hugging Face repositories for exact model weights and send straight to queue</span>
+          </div>
+          <button class="close-btn" id="btn-close-hf-modal">&times;</button>
+        </div>
+        <div class="settings-body">
+          <div class="lab-btn-row">
+            <input type="text" id="input-hf-query" class="clean-input" style="flex:1;" placeholder="e.g. wan_2.1_vae.safetensors">
+            <input type="text" id="input-hf-folder" class="clean-input" style="width:150px;" placeholder="Folder (e.g. loras)">
+            <button class="btn lab-btn-emerald" id="btn-run-hf-search">Search HF</button>
+          </div>
+          <div class="hf-results-list" id="hf-results-list">
+            <div class="empty-state">Enter a model filename and click Search HF.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Custom URL Downloader Modal -->
+    <div class="settings-modal-bg" id="modal-custom-dl">
+      <div class="settings-card" style="max-width: 580px;">
+        <div class="settings-header">
+          <div class="settings-title-group">
+            <div class="settings-title-row"><h2>Paste Custom Model URL</h2></div>
+            <span class="settings-subtitle">Download any Hugging Face or direct .safetensors / .gguf link straight into ComfyUI</span>
+          </div>
+          <button class="close-btn" id="btn-close-custom-dl">&times;</button>
+        </div>
+        <div class="settings-body">
+          <div class="setting-row">
+            <label>Direct Model URL (Hugging Face / Resolve / Blob)</label>
+            <input type="text" id="input-custom-url" class="clean-input" placeholder="https://huggingface.co/.../resolve/main/model.safetensors">
+          </div>
+          <div class="lab-btn-row">
+            <div class="setting-row" style="flex:1;">
+              <label>Destination Subfolder</label>
+              <select id="select-custom-folder" class="clean-input">
+                <option value="checkpoints">checkpoints</option>
+                <option value="diffusion_models">diffusion_models</option>
+                <option value="loras">loras</option>
+                <option value="vae">vae</option>
+                <option value="text_encoders">text_encoders</option>
+                <option value="clip_vision">clip_vision</option>
+                <option value="controlnet">controlnet</option>
+                <option value="upscale_models">upscale_models</option>
+                <option value="ultralytics/bbox">ultralytics/bbox</option>
+              </select>
+            </div>
+            <div class="setting-row" style="flex:1;">
+              <label>Filename (Optional)</label>
+              <input type="text" id="input-custom-filename" class="clean-input" placeholder="Auto from URL">
+            </div>
+          </div>
+          <div class="lab-action-msg" id="custom-dl-msg"></div>
+        </div>
+        <div class="settings-footer">
+          <button class="btn btn-subtle" id="btn-cancel-custom-dl" type="button">Cancel</button>
+          <button class="btn lab-btn-emerald" id="btn-submit-custom-dl" type="button">Add to Download Queue</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quick Settings Modal -->
+    <div class="settings-modal-bg" id="modal-settings">
+      <div class="settings-card">
+        <div class="settings-header">
+          <div class="settings-title-group">
+            <div class="settings-title-row"><h2>Downloader Settings</h2></div>
+            <span class="settings-subtitle">Configure destination, thread concurrency, and Hugging Face token</span>
+          </div>
+          <button class="close-btn" id="btn-close-modal" title="Close Settings">&times;</button>
+        </div>
+        <div class="settings-body">
+          <div class="setting-destination-card">
+            <div class="dest-card-hdr">
+              <div class="dest-hdr-title">
+                <span class="dest-badge">Active Download Destination</span>
+                <span class="dest-name" id="set-target-name">ComfyUI Models</span>
+              </div>
+              <button class="btn btn-subtle btn-sm" id="btn-settings-to-libraries" type="button">Manage Libraries →</button>
+            </div>
+            <div class="dest-path-box">
+              <div class="dest-path-text" id="set-target-display">Loading destination path...</div>
+              <button class="btn-copy-path" id="btn-copy-primary-path" type="button"><span class="copy-label">Copy</span></button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div class="row-flex">
+              <label>Parallel Downloads Concurrency</label>
+              <span class="setting-slider-badge"><strong id="set-workers-val">3</strong> Concurrent</span>
+            </div>
+            <input type="range" id="set-workers" min="1" max="6" value="3" class="clean-slider">
+          </div>
+          <div class="setting-row">
+            <div class="row-flex">
+              <label>Hugging Face Token (Optional)</label>
+              <button class="btn-text-action" id="btn-toggle-token-vis" type="button">Show Token</button>
+            </div>
+            <input type="password" id="set-hf-token" class="clean-input spacious-input" placeholder="hf_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx">
+          </div>
+          <div class="setting-mirror-card">
+            <label class="clean-checkbox">
+              <input type="checkbox" id="set-use-mirror">
+              <div class="checkbox-text-group">
+                <span class="cb-title">Use HF Fast Mirror (<code>hf-mirror.com</code>)</span>
+                <span class="cb-desc">Speeds up downloads if HuggingFace.co is slow or throttled.</span>
+              </div>
+            </label>
+          </div>
+        </div>
+        <div class="settings-footer">
+          <button class="btn btn-subtle" id="btn-close-settings-btn" type="button">Cancel</button>
+          <button class="btn lab-btn-emerald" id="btn-save-settings" type="button">Save Settings</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script type="module" src="/static/js/main.js?v=5.1"></script>
+</body>
+</html>
