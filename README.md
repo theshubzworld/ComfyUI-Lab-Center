@@ -13,13 +13,13 @@ A lightweight, zero-hardcoding Studio Control Center for portable **ComfyUI** in
 ## Quick Install
 
 ### Option A — Windows Setup Installer (Recommended · ~1.9 MB)
-1. Download [`ComfyUI-Lab-Center-Setup-4.4.0.exe`](https://github.com/theshubzworld/ComfyUI-Lab-Center/releases/download/v4.4.0/ComfyUI-Lab-Center-Setup-4.4.0.exe) from [GitHub Releases](https://github.com/theshubzworld/ComfyUI-Lab-Center/releases/latest).
-   - **SHA256:** `038B7C9A19C7AEF41BD6D2A148A394F953C2C5B4264F84D3A1F9603F72B4AE94`
-2. Pick your ComfyUI folder (auto-detected or via **Browse…**) and click **Install Lab Center**.
+1. Download [`ComfyUI-Lab-Center-Setup-4.4.1.exe`](https://github.com/theshubzworld/ComfyUI-Lab-Center/releases/download/v4.4.1/ComfyUI-Lab-Center-Setup-4.4.1.exe) from [GitHub Releases](https://github.com/theshubzworld/ComfyUI-Lab-Center/releases/latest).
+   - **SHA256:** `7D287495CFB389DC09E35AA03050C256A41F6E860D7182A96FF788637825DD13`
+2. Pick your ComfyUI folder (auto-detected or via **Browse Folder…**) and click **Install Lab Center**.
 3. Open **ComfyUI Lab Center** from your Desktop shortcut (or run `ComfyUI-Lab-Center.exe` inside your ComfyUI root — zero CMD console window).
 
 ### Option B — Portable `.zip` (Manual Extract)
-1. Download [`ComfyUI-Lab-Center.zip`](https://github.com/theshubzworld/ComfyUI-Lab-Center/releases/latest/download/ComfyUI-Lab-Center.zip) (`SHA256: CA90ED43DD4F83CF97A9F805D0AA006313A3B56BDE733C8412E03BD68DE7BC80`).
+1. Download [`ComfyUI-Lab-Center.zip`](https://github.com/theshubzworld/ComfyUI-Lab-Center/releases/latest/download/ComfyUI-Lab-Center.zip) (`SHA256: 1AFF5F072D3FB0361E83DDD7A310CEB4927FEC070547BCFDA03BF718F333D652`).
 2. Extract it into your ComfyUI root folder (next to `App\ComfyUI` or `ComfyUI_windows_portable`).
 3. Double-click **`ComfyUI-Lab-Center.exe`** or **`COMFYUI-LAB.bat`** (`z_ComfyUI_Lab_SmartDownloader` is synced automatically on launch).
 

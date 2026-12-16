@@ -1,7 +1,7 @@
 {
-  "latest_labcenter_version": "4.4.0",
+  "latest_labcenter_version": "4.4.1",
   "labcenter_update_url": "https://github.com/theshubzworld/ComfyUI-Lab-Center/releases/latest/download/ComfyUI-Lab-Center.zip",
-  "labcenter_changelog": "v4.4.0: Tiny 1-click Windows Setup Installer (ComfyUI-Lab-Center-Setup-4.4.0.exe), windowless ComfyUI-Lab-Center.exe launcher, and automatic SmartDownloader installation.",
+  "labcenter_changelog": "v4.4.1: Deeper Setup auto-discovery (depth 5 finds nested LAB SETUP\\V366\\v366), stricter flat ComfyUI detection, and polished Setup UI labels.",
   "workflows_catalog_url": "https://raw.githubusercontent.com/theshubzworld/ComfyUI-Lab-Workflows/main/workflows_catalog.json",
   "announcements": [
     {
