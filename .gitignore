@@ -15,3 +15,5 @@ LabCenter/models/
 .DS_Store
 Thumbs.db
 _backup_bats/
+
+App/
