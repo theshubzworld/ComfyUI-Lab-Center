@@ -440,6 +440,155 @@ class TestLabCenterCore(unittest.TestCase):
             finally:
                 updates_manager.INSTALLED_WORKFLOWS_PATH = prev_inst_wf
 
+    def test_15_json_stamping_uuid_matching_and_folder_sync(self):
+        admin_dir = os.path.join(KIT_ROOT, "AdminPublisher")
+        if admin_dir not in sys.path:
+            sys.path.insert(0, admin_dir)
+        import store_manager  # type: ignore
+
+        ui_json_v1 = json.dumps({
+            "id": "11111111-2222-3333-4444-555555555555",
+            "revision": 0,
+            "nodes": [
+                {"id": 1, "type": "UNETLoader", "widgets_values": ["flux2_dev.safetensors"]},
+                {"id": 2, "type": "KSampler", "widgets_values": [123, "fixed", 20, 4.0]},
+            ],
+            "links": [],
+            "extra": {"ds": {"scale": 1.0, "offset": [0, 0]}},
+            "version": 0.4,
+        })
+        # Same graph, only camera viewport panned/zoomed -> must detect identical!
+        ui_json_pan_only = json.dumps({
+            "id": "11111111-2222-3333-4444-555555555555",
+            "revision": 0,
+            "nodes": [
+                {"id": 1, "type": "UNETLoader", "widgets_values": ["flux2_dev.safetensors"]},
+                {"id": 2, "type": "KSampler", "widgets_values": [123, "fixed", 20, 4.0]},
+            ],
+            "links": [],
+            "extra": {"ds": {"scale": 1.45, "offset": [220, -180]}},
+            "version": 0.4,
+        })
+        # Renamed file with modified steps/LoRA -> must match via ComfyUI UUID or Stamp
+        ui_json_v2 = json.dumps({
+            "id": "11111111-2222-3333-4444-555555555555",
+            "revision": 1,
+            "nodes": [
+                {"id": 1, "type": "UNETLoader", "widgets_values": ["flux2_dev.safetensors"]},
+                {"id": 2, "type": "KSampler", "widgets_values": [123, "fixed", 12, 3.5]},
+                {"id": 3, "type": "LoraLoader", "widgets_values": ["flux2_turbo.safetensors"]},
+            ],
+            "links": [],
+            "extra": {"ds": {"scale": 0.9, "offset": [10, 20]}},
+            "version": 0.4,
+        })
+        api_prompt_json = json.dumps({"1": {"class_type": "UNETLoader", "inputs": {"unet_name": "flux2_dev.safetensors"}}})
+
+        with tempfile.TemporaryDirectory() as td:
+            store_dir = os.path.join(td, "Store")
+            r1 = store_manager.publish_workflow(
+                store_dir=store_dir,
+                workflow_id="",
+                name="Flux Studio Base",
+                category_name="Image Generation",
+                subcategory_name="FLUX",
+                version="v1.0",
+                json_content=ui_json_v1,
+                changelog="Baseline v1.0",
+                description="Flux studio baseline",
+                guide_md="",
+                show_guide=False,
+                min_vram_gb=12,
+                tier="vip",
+            )
+            self.assertTrue(r1["success"])
+            wf_id = r1["workflow"]["id"]
+
+            # Fake existing cover & prompt showcase to verify preservation on sync/update
+            cat_pre = store_manager.load_store_catalog(store_dir)
+            cat_pre["workflows"][0]["cover_image"] = "assets/covers/flux-studio-base.webp"
+            cat_pre["workflows"][0]["sample_prompt"] = "studio fashion portrait"
+            store_manager.save_store_catalog(store_dir, cat_pre)
+
+            # (a) Verify extra.shubz_lab stamp injected without touching ComfyUI's "version": 0.4
+            stored_v1_path = os.path.join(store_dir, r1["workflow"]["versions"][0]["file"].replace("/", os.sep))
+            with open(stored_v1_path, "r", encoding="utf-8") as f:
+                stored_v1 = json.load(f)
+            self.assertEqual(stored_v1["version"], 0.4)
+            self.assertEqual(stored_v1["extra"]["shubz_lab"]["workflow_id"], wf_id)
+            self.assertEqual(stored_v1["extra"]["shubz_lab"]["version"], "v1.0")
+
+            # API-format JSON must not be altered with UI "extra" wrapper
+            self.assertEqual(store_manager.stamp_workflow_json(api_prompt_json, "api-test", "v1.0"), api_prompt_json)
+
+            # (b) Camera-only pan/zoom must detect is_identical=True cleanly
+            cat_loaded = store_manager.load_store_catalog(store_dir)
+            m_same = store_manager.match_incoming_workflow(
+                cat_loaded, ui_json_pan_only, file_name="Totally Renamed File.json", store_dir=store_dir
+            )
+            self.assertTrue(m_same["matched"])
+            self.assertEqual(m_same["match_reason"], "comfy_uuid")
+            self.assertTrue(m_same["is_identical"])
+
+            # (c) Modified JSON renamed on disk still matches original via ComfyUI UUID -> is_identical=False
+            m_mod = store_manager.match_incoming_workflow(
+                cat_loaded, ui_json_v2, file_name="Flux_Renamed_Experimental.json", store_dir=store_dir
+            )
+            self.assertTrue(m_mod["matched"])
+            self.assertEqual(m_mod["workflow"]["id"], wf_id)
+            self.assertFalse(m_mod["is_identical"])
+
+            # (d) Save-As split with force_new=True creates separate v1.0 without overwriting original
+            r_split = store_manager.publish_workflow(
+                store_dir=store_dir,
+                workflow_id="flux-studio-base",
+                name="Flux Studio Experimental",
+                category_name="Image Generation",
+                subcategory_name="FLUX",
+                version="v1.0",
+                json_content=ui_json_v2,
+                changelog="Split variant",
+                description="Experimental turbo variant",
+                guide_md="",
+                show_guide=False,
+                min_vram_gb=12,
+                force_new=True,
+            )
+            self.assertTrue(r_split["success"])
+            self.assertNotEqual(r_split["workflow"]["id"], wf_id)
+            self.assertEqual(r_split["workflow"]["current_version"], "v1.0")
+
+            # (e) Folder Sync scan detects unchanged vs modified vs brand new, and preserves cover_image + v1.0
+            src_root = os.path.join(td, "1-WORKFLOWS")
+            os.makedirs(os.path.join(src_root, "0-IMAGE", "FLUX"), exist_ok=True)
+            with open(os.path.join(src_root, "0-IMAGE", "FLUX", "Flux Studio Base.json"), "w", encoding="utf-8") as f:
+                f.write(ui_json_v2)  # Modified!
+            with open(os.path.join(src_root, "0-IMAGE", "FLUX", "Brand New LTX.json"), "w", encoding="utf-8") as f:
+                f.write(api_prompt_json)  # New!
+
+            scan = store_manager.scan_folder_changes(store_dir, src_root)
+            self.assertTrue(scan["success"])
+            self.assertEqual(scan["summary"]["modified"], 1)
+            self.assertEqual(scan["summary"]["new"], 1)
+            self.assertEqual(scan["modified"][0]["workflow_id"], wf_id)
+            self.assertEqual(scan["modified"][0]["suggested_version"], "v1.1")
+            self.assertEqual(len(scan["missing_on_disk"]), 1)  # The split workflow is kept safe!
+
+            sync_res = store_manager.apply_folder_sync(store_dir, src_root, [
+                {"action": "update", "rel_path": scan["modified"][0]["rel_path"], "target_workflow_id": wf_id, "version": "v1.1", "changelog": "Turbo LoRA sync"},
+                {"action": "new", "rel_path": scan["new"][0]["rel_path"], "suggested_id": scan["new"][0]["suggested_id"], "name": "Brand New LTX", "category_name": "Video Generation", "subcategory_name": "LTX Video"},
+            ])
+            self.assertTrue(sync_res["success"])
+            self.assertEqual(sync_res["updated"], 1)
+            self.assertEqual(sync_res["created"], 1)
+
+            final_cat = store_manager.load_store_catalog(store_dir)
+            orig_wf = next(w for w in final_cat["workflows"] if w["id"] == wf_id)
+            self.assertEqual(orig_wf["current_version"], "v1.1")
+            self.assertEqual(len(orig_wf["versions"]), 2)
+            self.assertEqual(orig_wf["cover_image"], "assets/covers/flux-studio-base.webp")
+            self.assertEqual(orig_wf["sample_prompt"], "studio fashion portrait")
+
 
 if __name__ == "__main__":
     suite = unittest.defaultTestLoader.loadTestsFromTestCase(TestLabCenterCore)
