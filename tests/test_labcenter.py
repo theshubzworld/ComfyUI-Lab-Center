@@ -3,6 +3,7 @@ Automated Regression Test Suite for ComfyUI Lab Control Center (LAB_UNIVERSAL_KI
 Run using ComfyUI's embedded Python:
   python.exe tests/test_labcenter.py
 """
+import io
 import json
 import os
 import sys
@@ -626,6 +627,102 @@ class TestLabCenterCore(unittest.TestCase):
         qcls = store_manager.classify_workflow(["4-FACESWAP"], "Portrait Swap", qmeta["models"], base_models=qmeta["base_models"])
         self.assertEqual(qcls["model_family"], "Qwen")
         self.assertIn("Qwen", qcls["tags"])
+
+    def test_17_user_center_store_feed_covers_and_tiers(self):
+        """Verify User Center Store feed (tiers, model families, VIP gate, temp cover caching) stays clean."""
+        from PIL import Image  # type: ignore
+
+        admin_dir = os.path.join(KIT_ROOT, "AdminPublisher")
+        if admin_dir not in sys.path:
+            sys.path.insert(0, admin_dir)
+        import store_manager  # type: ignore
+
+        prev_upd_cache = updates_manager.UPDATES_CACHE_PATH
+        prev_wf_cache = updates_manager.WORKFLOWS_CATALOG_CACHE_PATH
+        prev_inst_wf = updates_manager.INSTALLED_WORKFLOWS_PATH
+        prev_thumb_dir = updates_manager.STORE_THUMBS_CACHE_DIR
+
+        with tempfile.TemporaryDirectory() as td:
+            store_dir = os.path.join(td, "WorkflowStore")
+            lab_root = os.path.join(td, "ClientComfy")
+            os.makedirs(os.path.join(lab_root, "ComfyUI", "models"), exist_ok=True)
+            open(os.path.join(lab_root, "ComfyUI", "main.py"), "w").close()
+
+            updates_manager.UPDATES_CACHE_PATH = os.path.join(td, ".updates_cache.json")
+            updates_manager.WORKFLOWS_CATALOG_CACHE_PATH = os.path.join(td, ".workflows_catalog_cache.json")
+            updates_manager.INSTALLED_WORKFLOWS_PATH = os.path.join(td, "installed_workflows.json")
+            updates_manager.STORE_THUMBS_CACHE_DIR = os.path.join(td, "thumbs")
+
+            try:
+                wf_flux = json.dumps({"nodes": [{"type": "UNETLoader", "widgets_values": ["flux1-dev.safetensors"]}]})
+                wf_wan = json.dumps({"nodes": [{"type": "UNETLoader", "widgets_values": ["wan2.2_t2v_14b_fp8.safetensors"]}]})
+                r_std = store_manager.publish_workflow(
+                    store_dir=store_dir, workflow_id="flux-pro", name="Flux Pro",
+                    category_name="Image Generation", subcategory_name="FLUX",
+                    version="v1.0", json_content=wf_flux,
+                    changelog="Initial FLUX pro", description="Editorial FLUX workflow",
+                    guide_md="# Guide\nRun 28 steps.", show_guide=True, min_vram_gb=8,
+                    tier="standard",
+                )
+                r_vip = store_manager.publish_workflow(
+                    store_dir=store_dir, workflow_id="vip-wan", name="VIP Wan Motion",
+                    category_name="Video Generation", subcategory_name="Wan 2.2",
+                    version="v1.0", json_content=wf_wan,
+                    changelog="VIP motion workflow", description="Wan motion engine",
+                    guide_md="", show_guide=False, min_vram_gb=12,
+                    tier="vip", requires_key=True,
+                )
+                r_xxx = store_manager.publish_workflow(
+                    store_dir=store_dir, workflow_id="adult-clip", name="Adult Clip",
+                    category_name="VIP / Adult (XXX)", subcategory_name="XXX Video",
+                    version="v1.0", json_content=wf_wan,
+                    changelog="Adult tier workflow", description="Adult video clip",
+                    guide_md="", show_guide=False, min_vram_gb=12,
+                    tier="xxx",
+                )
+                self.assertTrue(r_std["success"] and r_vip["success"] and r_xxx["success"])
+
+                # Save a 1600x900 sample cover image via store_manager.save_workflow_cover
+                buf = io.BytesIO()
+                Image.new("RGB", (1600, 900), color=(40, 24, 90)).save(buf, format="WEBP")
+                cov_res = store_manager.save_workflow_cover(store_dir, "flux-pro", buf.getvalue())
+                self.assertTrue(cov_res["success"])
+
+                cat_path = os.path.join(store_dir, "workflows_catalog.json")
+                feed_locked = updates_manager.fetch_updates_feed(manifest_url=cat_path, access_key="", include_xxx=False)
+                self.assertTrue(feed_locked["success"])
+                self.assertFalse(feed_locked["has_access_key"])
+                self.assertFalse(feed_locked["include_xxx"])
+                wmap = {w["id"]: w for w in feed_locked["store_workflows"]}
+                self.assertFalse(wmap["flux-pro"]["vip_locked"])
+                self.assertEqual(wmap["flux-pro"]["model_family"], "FLUX")
+                self.assertTrue(wmap["vip-wan"]["vip_locked"])
+                self.assertEqual(wmap["adult-clip"]["tier"], "xxx")
+
+                # Blocked install without VIP key
+                blocked = updates_manager.install_single_workflow(lab_root, wmap["vip-wan"], access_key="")
+                self.assertFalse(blocked["success"])
+
+                # Unlocked feed + install with VIP key
+                feed_vip = updates_manager.fetch_updates_feed(manifest_url=cat_path, access_key="vip-secret-123", include_xxx=True)
+                self.assertTrue(feed_vip["has_access_key"])
+                self.assertTrue(feed_vip["include_xxx"])
+                vip_wf = next(w for w in feed_vip["store_workflows"] if w["id"] == "vip-wan")
+                self.assertFalse(vip_wf["vip_locked"])
+                ok_inst = updates_manager.install_single_workflow(lab_root, vip_wf, access_key="vip-secret-123")
+                self.assertTrue(ok_inst["success"])
+
+                # Cached thumbnail resizing stays out of master LabCenter directory
+                thumb_bytes, thumb_mime = updates_manager.get_cached_cover(store_dir, "assets/covers/flux-pro.webp", width=420)
+                self.assertEqual(thumb_mime, "image/webp")
+                with Image.open(io.BytesIO(thumb_bytes)) as tim:
+                    self.assertEqual(tim.width, 420)
+                self.assertFalse(os.path.exists(os.path.join(LABCENTER_DIR, ".thumb_cache")))
+            finally:
+                updates_manager.UPDATES_CACHE_PATH = prev_upd_cache
+                updates_manager.WORKFLOWS_CATALOG_CACHE_PATH = prev_wf_cache
+                updates_manager.INSTALLED_WORKFLOWS_PATH = prev_inst_wf
+                updates_manager.STORE_THUMBS_CACHE_DIR = prev_thumb_dir
 
 
 if __name__ == "__main__":

@@ -13,6 +13,7 @@ export const state = {
   labInfo: null,
   settings: { max_workers: 3, use_mirror: false, hf_token: '' },
   selectedModelKeys: new Set(),
+  manuallySelectedModelKeys: new Set(),
   selectedWorkflowNames: new Set(),
   activeCategory: 'ALL',
   activeStatusFilter: 'ALL',

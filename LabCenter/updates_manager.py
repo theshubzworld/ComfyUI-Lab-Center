@@ -7,16 +7,24 @@ Zero-cost GitHub manifest architecture:
   - 1-click sanitized Support Bundle .zip (never includes HF tokens or keys)
 """
 
+import hashlib
 import io
 import json
+import mimetypes
 import os
 import shutil
 import subprocess
 import tempfile
+import urllib.parse
 import urllib.request
 import zipfile
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
+
+try:
+    from PIL import Image
+except Exception:
+    Image = None
 
 import lab_ops
 
@@ -27,6 +35,7 @@ INSTALLED_PACKS_PATH = os.path.join(BASE_DIR, "installed_packs.json")
 INSTALLED_WORKFLOWS_PATH = os.path.join(BASE_DIR, "installed_workflows.json")
 UPDATES_CACHE_PATH = os.path.join(BASE_DIR, ".updates_cache.json")
 WORKFLOWS_CATALOG_CACHE_PATH = os.path.join(BASE_DIR, ".workflows_catalog_cache.json")
+STORE_THUMBS_CACHE_DIR = os.path.join(tempfile.gettempdir(), "labcenter_store_thumbs")
 
 PRESERVE_CLIENT_FILES = {
     "locations.json",
@@ -188,7 +197,68 @@ def git_pull_self_update(lab_root: str) -> Dict[str, Any]:
     }
 
 
-def fetch_updates_feed(manifest_url: str = "", access_key: str = "", lab_root: str = "") -> Dict[str, Any]:
+def resolve_store_asset_bytes(base_url: str, rel_path: str, access_key: str = "", timeout: int = 12) -> Tuple[bytes, str]:
+    """Fetch a store asset (cover image or workflow JSON) from local store folder or remote URL."""
+    rel = (rel_path or "").strip().replace("\\", "/").lstrip("/")
+    if not rel or ".." in rel.split("/"):
+        raise ValueError(f"Invalid asset path: {rel_path}")
+    base = (base_url or "").strip()
+    if not base:
+        raise ValueError("Missing store base_url")
+
+    if os.path.isdir(base):
+        full = os.path.abspath(os.path.join(base, rel.replace("/", os.sep)))
+        base_abs = os.path.abspath(base)
+        if not os.path.normcase(full).startswith(os.path.normcase(base_abs) + os.sep):
+            raise ValueError("Path escapes store root")
+        with open(full, "rb") as f:
+            raw = f.read()
+    else:
+        url = base.rstrip("/") + "/" + urllib.parse.quote(rel, safe="/-_.")
+        raw = _fetch_bytes(url, access_key=access_key, timeout=timeout)
+
+    mime, _ = mimetypes.guess_type(rel)
+    if rel.lower().endswith(".webp"):
+        mime = "image/webp"
+    return raw, (mime or "application/octet-stream")
+
+
+def get_cached_cover(base_url: str, rel_path: str, width: int = 420, access_key: str = "") -> Tuple[bytes, str]:
+    """Serve fast resized WebP cover thumbnails cached in system temp (clean master kit safe)."""
+    w = max(0, min(1920, int(width or 0)))
+    if w > 0:
+        os.makedirs(STORE_THUMBS_CACHE_DIR, exist_ok=True)
+        cache_key = hashlib.sha256(f"{base_url}|{rel_path}|w{w}".encode("utf-8")).hexdigest()
+        cache_path = os.path.join(STORE_THUMBS_CACHE_DIR, f"{cache_key}_w{w}.webp")
+        if os.path.isfile(cache_path):
+            with open(cache_path, "rb") as f:
+                return f.read(), "image/webp"
+
+    raw, mime = resolve_store_asset_bytes(base_url, rel_path, access_key=access_key, timeout=15)
+    if w > 0 and Image is not None:
+        try:
+            with Image.open(io.BytesIO(raw)) as im:
+                if im.width > w:
+                    im.thumbnail((w, w * 2), Image.LANCZOS)
+                mode = "RGBA" if im.mode in ("RGBA", "LA", "PA") else "RGB"
+                out_im = im.convert(mode)
+                buf = io.BytesIO()
+                out_im.save(buf, format="WEBP", quality=84, method=4)
+                thumb_bytes = buf.getvalue()
+                try:
+                    with open(cache_path, "wb") as f:
+                        f.write(thumb_bytes)
+                except Exception:
+                    pass
+                return thumb_bytes, "image/webp"
+        except Exception:
+            pass
+    return raw, mime
+
+
+def fetch_updates_feed(
+    manifest_url: str = "", access_key: str = "", lab_root: str = "", include_xxx: bool = False
+) -> Dict[str, Any]:
     """Fetch remote updates manifest (with graceful offline cache fallback)."""
     url = (manifest_url or "").strip() or DEFAULT_MANIFEST_URL
     installed = load_installed_packs()
@@ -223,9 +293,15 @@ def fetch_updates_feed(manifest_url: str = "", access_key: str = "", lab_root: s
             "git_status": git_info,
             "announcements": [],
             "workflow_packs": [],
+            "store_categories": [],
+            "store_workflows": [],
+            "has_access_key": bool((access_key or "").strip()),
+            "include_xxx": bool(include_xxx),
             "error": error_msg or "Updates manifest not published yet at this URL.",
         }
 
+    # Support pointing manifest_url directly at a workflows_catalog.json file too
+    direct_catalog = isinstance(raw_manifest.get("workflows"), list) and not raw_manifest.get("workflows_catalog_url")
     latest_ver = str(raw_manifest.get("latest_labcenter_version", LABCENTER_VERSION))
     update_avail = is_newer_version(latest_ver, LABCENTER_VERSION)
 
@@ -260,31 +336,42 @@ def fetch_updates_feed(manifest_url: str = "", access_key: str = "", lab_root: s
             "folder_name": p.get("folder_name", pid),
         })
 
-    store_catalog_url = (raw_manifest.get("workflows_catalog_url") or "").strip()
+    store_catalog_url = url if direct_catalog else (raw_manifest.get("workflows_catalog_url") or "").strip()
     store_categories: List[Dict[str, Any]] = []
     store_workflows: List[Dict[str, Any]] = []
     store_error = ""
 
     if store_catalog_url:
-        raw_store = None
-        try:
-            spayload = _fetch_bytes(store_catalog_url, access_key=access_key, timeout=8)
-            raw_store = json.loads(spayload.decode("utf-8", errors="replace"))
-            if isinstance(raw_store, dict):
-                lab_ops.atomic_write_json(WORKFLOWS_CATALOG_CACHE_PATH, raw_store)
-        except Exception as exc:
-            store_error = str(exc)
-            if os.path.isfile(WORKFLOWS_CATALOG_CACHE_PATH):
-                try:
-                    with open(WORKFLOWS_CATALOG_CACHE_PATH, "r", encoding="utf-8") as f:
-                        raw_store = json.load(f)
-                except Exception:
-                    raw_store = None
+        raw_store = raw_manifest if direct_catalog else None
+        if raw_store is None:
+            try:
+                spayload = _fetch_bytes(store_catalog_url, access_key=access_key, timeout=8)
+                raw_store = json.loads(spayload.decode("utf-8", errors="replace"))
+                if isinstance(raw_store, dict):
+                    lab_ops.atomic_write_json(WORKFLOWS_CATALOG_CACHE_PATH, raw_store)
+            except Exception as exc:
+                store_error = str(exc)
+                if os.path.isfile(WORKFLOWS_CATALOG_CACHE_PATH):
+                    try:
+                        with open(WORKFLOWS_CATALOG_CACHE_PATH, "r", encoding="utf-8") as f:
+                            raw_store = json.load(f)
+                    except Exception:
+                        raw_store = None
 
         if isinstance(raw_store, dict):
             store_categories = raw_store.get("categories", [])
             installed_wfs = load_installed_workflows()
-            base_url = store_catalog_url.rsplit("/", 1)[0] if "/" in store_catalog_url else os.path.dirname(store_catalog_url)
+            if os.path.isfile(store_catalog_url):
+                base_url = os.path.dirname(os.path.abspath(store_catalog_url))
+            elif store_catalog_url.lower().startswith("file:///"):
+                local_cat = store_catalog_url[8:].replace("/", os.sep)
+                base_url = os.path.dirname(os.path.abspath(local_cat))
+            else:
+                base_url = store_catalog_url.rsplit("/", 1)[0] if "/" in store_catalog_url else os.path.dirname(store_catalog_url)
+
+            has_key = bool((access_key or "").strip())
+            expected_vip = str(raw_manifest.get("vip_key") or raw_store.get("vip_key") or "").strip()
+
             for w in raw_store.get("workflows", []):
                 if not isinstance(w, dict) or not w.get("id"):
                     continue
@@ -300,12 +387,22 @@ def fetch_updates_feed(manifest_url: str = "", access_key: str = "", lab_root: s
                     wstatus = "installed"
                 versions = w.get("versions", [])
                 latest_entry = versions[-1] if versions else {}
+                tier = str(w.get("tier") or ("vip" if w.get("requires_key") else "standard")).lower()
+                if tier not in ("standard", "vip", "xxx"):
+                    tier = "standard"
+                vip_unlocked = (
+                    True if tier != "vip" else (
+                        has_key and (not expected_vip or access_key.strip() == expected_vip or access_key.strip().startswith(("ghp_", "github_pat_")))
+                    )
+                )
                 store_workflows.append({
                     **w,
+                    "tier": tier,
+                    "vip_locked": not vip_unlocked,
                     "installed_version": inst_v,
                     "status": wstatus,
                     "latest_changelog": latest_entry.get("changelog", ""),
-                    "latest_guide_md": latest_entry.get("guide_md", "") if w.get("show_guide") else "",
+                    "latest_guide_md": latest_entry.get("guide_md", "") if (w.get("show_guide") or latest_entry.get("guide_md")) else "",
                     "latest_models": latest_entry.get("models", []),
                     "latest_file": latest_entry.get("file", ""),
                     "base_url": base_url,
@@ -327,6 +424,8 @@ def fetch_updates_feed(manifest_url: str = "", access_key: str = "", lab_root: s
         "store_categories": store_categories,
         "store_workflows": store_workflows,
         "store_error": store_error,
+        "has_access_key": bool((access_key or "").strip()),
+        "include_xxx": bool(include_xxx),
         "error": error_msg if source_mode == "cached" else "",
     }
 
@@ -373,6 +472,10 @@ def install_single_workflow(lab_root: str, wf: Dict[str, Any], access_key: str =
       ComfyUI/user/default/workflows/Shubz-Lab/<Category>/<SubCategory>/<Name> <Version>.json
     Moves any previous versions of the same workflow safely into _backups/.
     """
+    tier = str(wf.get("tier") or ("vip" if wf.get("requires_key") else "standard")).lower()
+    if tier == "vip" and wf.get("vip_locked") and not (access_key or "").strip():
+        return {"success": False, "error": "VIP Access Key required to install this workflow."}
+
     wid = str(wf.get("id") or "workflow").strip()
     name = str(wf.get("name") or wid).strip()
     safe_name = "".join(c for c in name if c not in '<>:"/\\|?*').strip() or wid

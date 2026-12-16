@@ -20,6 +20,35 @@ function cssEscape(str) {
   return String(str || '').replace(/[^a-zA-Z0-9-_]/g, '_');
 }
 
+function syncSelectedModels() {
+  state.selectedModelKeys = new Set(state.manuallySelectedModelKeys);
+  state.selectedWorkflowNames.forEach((name) => {
+    state.workflowsByName[name]?.model_keys.forEach((key) => state.selectedModelKeys.add(key));
+  });
+}
+
+function isWorkflowSelected(workflow) {
+  return state.selectedWorkflowNames.has(workflow.name) || (workflow.model_keys.length > 0 && workflow.model_keys.every((key) => state.selectedModelKeys.has(key)));
+}
+
+function getVisibleWorkflows() {
+  const q = state.searchQuery;
+  return (state.catalog?.workflows || []).filter((wf) => !q || wf.name.toLowerCase().includes(q) ||
+    wf.model_keys.some((key) => state.modelsByKey[key]?.filename.toLowerCase().includes(q)));
+}
+
+function getVisibleModels() {
+  const q = state.searchQuery;
+  return (state.catalog?.models || []).filter((model) => {
+    if (state.activeCategory !== 'ALL' && model.category !== state.activeCategory) return false;
+    const isReady = model.status === 'downloaded' || model.status === 'found_secondary' || model.status === 'completed';
+    if (state.activeStatusFilter === 'MISSING' && (isReady || model.status === 'partial')) return false;
+    if (state.activeStatusFilter === 'READY' && !isReady) return false;
+    if (state.activeStatusFilter === 'PARTIAL' && model.status !== 'partial') return false;
+    return !q || model.filename.toLowerCase().includes(q) || model.folder.toLowerCase().includes(q) || model.category.toLowerCase().includes(q);
+  });
+}
+
 // ================= SELECTION & STORAGE SUMMARY =================
 function updateSelectionSummary() {
   const cat = state.catalog;
@@ -101,20 +130,11 @@ function toggleWorkflow(wfName, enable) {
   if (!wf) return;
   if (enable) {
     state.selectedWorkflowNames.add(wfName);
-    wf.model_keys.forEach((k) => state.selectedModelKeys.add(k));
   } else {
     state.selectedWorkflowNames.delete(wfName);
-    wf.model_keys.forEach((k) => {
-      let needed = false;
-      for (const other of state.selectedWorkflowNames) {
-        if (state.workflowsByName[other]?.model_keys.includes(k)) {
-          needed = true;
-          break;
-        }
-      }
-      if (!needed) state.selectedModelKeys.delete(k);
-    });
+    wf.model_keys.forEach((key) => state.manuallySelectedModelKeys.delete(key));
   }
+  syncSelectedModels();
   renderWorkflows();
   renderModelsTable();
   updateSelectionSummary();
@@ -124,12 +144,7 @@ function renderWorkflows() {
   const el = document.getElementById('workflows-list');
   if (!el || !state.catalog) return;
 
-  const q = state.searchQuery;
-  const list = (state.catalog.workflows || []).filter((wf) => {
-    if (!q) return true;
-    if (wf.name.toLowerCase().includes(q)) return true;
-    return wf.model_keys.some((k) => state.modelsByKey[k]?.filename.toLowerCase().includes(q));
-  });
+  const list = getVisibleWorkflows();
 
   if (list.length === 0) {
     el.innerHTML = '<div class="empty-state">No workflow packs match your search.</div>';
@@ -138,7 +153,7 @@ function renderWorkflows() {
 
   el.innerHTML = list
     .map((wf) => {
-      const selected = state.selectedWorkflowNames.has(wf.name);
+      const selected = isWorkflowSelected(wf);
       const szGb = (wf.size_bytes / 1024 ** 3).toFixed(1);
       let ready = 0;
       let missingBytes = 0;
@@ -174,7 +189,8 @@ function renderWorkflows() {
     row.addEventListener('click', (e) => {
       if (e.target.tagName === 'INPUT') return;
       const wfName = row.getAttribute('data-wf');
-      toggleWorkflow(wfName, !state.selectedWorkflowNames.has(wfName));
+      const workflow = state.workflowsByName[wfName];
+      if (workflow) toggleWorkflow(wfName, !isWorkflowSelected(workflow));
     });
   });
   el.querySelectorAll('.wf-checkbox').forEach((chk) => {
@@ -194,8 +210,12 @@ function applyPreset(preset) {
   const fn = rules[preset];
   if (!fn) return;
   state.catalog.workflows.forEach((wf) => {
-    if (fn(wf.name.toLowerCase())) toggleWorkflow(wf.name, true);
+    if (fn(wf.name.toLowerCase())) state.selectedWorkflowNames.add(wf.name);
   });
+  syncSelectedModels();
+  renderWorkflows();
+  renderModelsTable();
+  updateSelectionSummary();
 }
 
 // ================= ALL MODELS TABLE =================
@@ -214,18 +234,14 @@ function renderModelsTable() {
   const tbody = document.getElementById('models-table-rows');
   if (!tbody || !state.catalog) return;
 
-  const q = state.searchQuery;
-  const filtered = (state.catalog.models || []).filter((m) => {
-    if (state.activeCategory !== 'ALL' && m.category !== state.activeCategory) return false;
-    const isReady = m.status === 'downloaded' || m.status === 'found_secondary' || m.status === 'completed';
-    if (state.activeStatusFilter === 'MISSING' && (isReady || m.status === 'partial')) return false;
-    if (state.activeStatusFilter === 'READY' && !isReady) return false;
-    if (state.activeStatusFilter === 'PARTIAL' && m.status !== 'partial') return false;
-    if (q && !m.filename.toLowerCase().includes(q) && !m.folder.toLowerCase().includes(q) && !m.category.toLowerCase().includes(q)) {
-      return false;
-    }
-    return true;
-  });
+  const filtered = getVisibleModels();
+  const selectVisible = document.getElementById('chk-models-all');
+  if (selectVisible) {
+    const selectedCount = filtered.filter((model) => state.selectedModelKeys.has(model.key)).length;
+    selectVisible.checked = filtered.length > 0 && selectedCount === filtered.length;
+    selectVisible.indeterminate = selectedCount > 0 && selectedCount < filtered.length;
+    selectVisible.disabled = filtered.length === 0;
+  }
 
   if (filtered.length === 0) {
     tbody.innerHTML = '<tr><td colspan="6" class="empty-state">No models match your filters.</td></tr>';
@@ -249,7 +265,7 @@ function renderModelsTable() {
       }
 
       const isReady = m.status === 'downloaded' || m.status === 'completed' || m.status === 'found_secondary';
-      const dlLabel = isReady ? 'Re-dl' : 'Download';
+      const dlLabel = isReady ? 'Redownload' : 'Download';
       const dlBtnClass = isReady ? 'btn btn-subtle' : 'btn lab-btn-emerald';
 
       return `
@@ -265,7 +281,7 @@ function renderModelsTable() {
           <td>
             <div style="display:flex; gap:6px; align-items:center;">
               <button class="${dlBtnClass}" style="padding:3px 9px; font-size:11px;" data-dl-key="${escapeHtml(m.key)}">${dlLabel}</button>
-              <button class="btn btn-subtle" style="padding:3px 8px; font-size:11px;" title="Search Hugging Face for a working mirror" data-hf-find="${escapeHtml(m.filename)}" data-hf-folder="${escapeHtml(m.folder)}">Mirror</button>
+              <button class="btn btn-subtle" style="padding:3px 8px; font-size:11px;" title="Search Hugging Face for a working download link" data-hf-find="${escapeHtml(m.filename)}" data-hf-folder="${escapeHtml(m.folder)}">Find Mirror</button>
             </div>
           </td>
         </tr>`;
@@ -275,13 +291,21 @@ function renderModelsTable() {
   tbody.querySelectorAll('.chk-model').forEach((chk) => {
     chk.addEventListener('change', (e) => {
       const k = e.target.getAttribute('data-key');
-      if (e.target.checked) state.selectedModelKeys.add(k);
-      else state.selectedModelKeys.delete(k);
+      if (e.target.checked) state.manuallySelectedModelKeys.add(k);
+      else {
+        state.manuallySelectedModelKeys.delete(k);
+        state.selectedWorkflowNames.forEach((name) => {
+          if (state.workflowsByName[name]?.model_keys.includes(k)) state.selectedWorkflowNames.delete(name);
+        });
+      }
+      syncSelectedModels();
+      renderWorkflows();
+      renderModelsTable();
       updateSelectionSummary();
     });
   });
   tbody.querySelectorAll('[data-dl-key]').forEach((btn) => {
-    btn.addEventListener('click', () => startDownload([btn.getAttribute('data-dl-key')]));
+    btn.addEventListener('click', () => startDownload([btn.getAttribute('data-dl-key')], { skipExisting: false }));
   });
   tbody.querySelectorAll('[data-hf-find]').forEach((btn) => {
     btn.addEventListener('click', () => openHfSearchModal(btn.getAttribute('data-hf-find'), btn.getAttribute('data-hf-folder')));
@@ -289,12 +313,23 @@ function renderModelsTable() {
 }
 
 // ================= DOWNLOAD QUEUE & SSE =================
-async function startDownload(customKeys = null) {
+async function startDownload(customKeys = null, options = {}) {
   const keys = customKeys || Array.from(state.selectedModelKeys);
   if (!keys.length) return;
-  const skipExisting = document.getElementById('chk-skip-existing')?.checked ?? true;
-  await postJson('/api/download', { model_keys: keys, skip_existing: skipExisting });
-  switchTab('models', 'queue');
+  const skipExisting = options.skipExisting ?? (document.getElementById('chk-skip-existing')?.checked ?? true);
+  const message = document.getElementById('selection-error');
+  if (message) message.textContent = '';
+  try {
+    const result = await postJson('/api/download', { model_keys: keys, skip_existing: skipExisting });
+    if (!result?.success) throw new Error(result?.error || 'The download request failed.');
+    if (message && !result.queued_count && result.skipped_count) {
+      message.textContent = `Nothing queued: ${result.skipped_count} selected model(s) were already available.`;
+      return;
+    }
+    switchTab('models', 'queue');
+  } catch (error) {
+    if (message) message.textContent = error.message || 'Could not start the download. Check the server connection and try again.';
+  }
 }
 
 function updateQueueSummary(data) {
@@ -589,19 +624,18 @@ export function initModels() {
 
   document.getElementById('btn-toggle-all')?.addEventListener('click', () => {
     if (state.activeModelsSubtab === 'packs') {
-      (state.catalog?.workflows || []).forEach((w) => {
-        state.selectedWorkflowNames.add(w.name);
-        w.model_keys.forEach((k) => state.selectedModelKeys.add(k));
-      });
+      getVisibleWorkflows().forEach((workflow) => state.selectedWorkflowNames.add(workflow.name));
     } else {
-      (state.catalog?.models || []).forEach((m) => state.selectedModelKeys.add(m.key));
+      getVisibleModels().forEach((model) => state.manuallySelectedModelKeys.add(model.key));
     }
+    syncSelectedModels();
     renderWorkflows();
     renderModelsTable();
     updateSelectionSummary();
   });
 
   document.getElementById('btn-clear-all')?.addEventListener('click', () => {
+    state.manuallySelectedModelKeys.clear();
     state.selectedModelKeys.clear();
     state.selectedWorkflowNames.clear();
     renderWorkflows();
@@ -611,12 +645,14 @@ export function initModels() {
 
   document.getElementById('chk-models-all')?.addEventListener('change', (e) => {
     const check = e.target.checked;
-    document.querySelectorAll('#models-table-rows .chk-model').forEach((chk) => {
-      const k = chk.getAttribute('data-key');
-      chk.checked = check;
-      if (check) state.selectedModelKeys.add(k);
-      else state.selectedModelKeys.delete(k);
+    const visibleKeys = new Set(getVisibleModels().map((model) => model.key));
+    visibleKeys.forEach((key) => check ? state.manuallySelectedModelKeys.add(key) : state.manuallySelectedModelKeys.delete(key));
+    if (!check) state.selectedWorkflowNames.forEach((name) => {
+      if (state.workflowsByName[name]?.model_keys.some((key) => visibleKeys.has(key))) state.selectedWorkflowNames.delete(name);
     });
+    syncSelectedModels();
+    renderWorkflows();
+    renderModelsTable();
     updateSelectionSummary();
   });
 

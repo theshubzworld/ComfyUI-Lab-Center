@@ -373,7 +373,7 @@
 
             <div class="models-bar-right">
               <span class="strip-status-badge" id="strip-storage-badge"></span>
-              <button class="btn btn-subtle btn-sm" id="btn-toggle-all">Select All</button>
+              <button class="btn btn-subtle btn-sm" id="btn-toggle-all" title="Select every item currently visible after search and filters">Select Visible</button>
               <button class="btn btn-subtle btn-sm" id="btn-clear-all">Clear</button>
             </div>
           </div>
@@ -392,12 +392,12 @@
                 <table class="clean-table">
                   <thead>
                     <tr>
-                      <th style="width: 36px;"><input type="checkbox" id="chk-models-all"></th>
+                      <th style="width: 36px;"><input type="checkbox" id="chk-models-all" aria-label="Select visible models" title="Select visible models"></th>
                       <th>Model Filename</th>
                       <th style="width: 165px;">Category</th>
                       <th style="width: 95px;">Size</th>
                       <th style="width: 185px;">Status &amp; Location</th>
-                      <th style="width: 155px;">Action</th>
+                      <th style="width: 190px;">Action</th>
                     </tr>
                   </thead>
                   <tbody id="models-table-rows"></tbody>
@@ -625,86 +625,147 @@
           </div>
         </section>
 
-        <!-- ==================== 5. UPDATES & HUB ==================== -->
+        <!-- ==================== 5. WORKFLOW STORE & UPDATES ==================== -->
         <section class="tab-panel" id="tab-panel-updates">
-          <div class="view-header-strip" style="justify-content: space-between;">
-            <div class="view-header-title">
-              <h2>Workflow Store &amp; Updates</h2>
-              <span class="hint">Browse versioned workflows with What's New &amp; Publish Guides, plus studio announcements and self-updates</span>
+          <!-- BROWSE VIEW -->
+          <div id="upd-browse-view" class="store-shell">
+            <div class="store-top-strip">
+              <div class="store-title-block">
+                <h2>Workflow Store</h2>
+                <span class="version-tag" id="upd-current-version">v4.2</span>
+                <span class="version-tag" id="upd-git-badge" style="display:none;">git</span>
+                <span class="hint mono-hint" id="upd-status-text">Checking store catalog...</span>
+              </div>
+              <div class="lab-btn-row">
+                <button class="btn lab-btn-emerald btn-sm" id="btn-upd-git-pull" style="display:none;">Git Pull</button>
+                <button class="btn lab-btn-emerald btn-sm" id="btn-upd-self-update" style="display:none;">Update App</button>
+                <button class="btn btn-subtle btn-sm" id="btn-upd-open-anns">Notices <span class="tab-count" id="upd-anns-count">0</span></button>
+                <button class="btn btn-subtle btn-sm" id="btn-upd-open-packs">Packs <span class="tab-count" id="upd-packs-count">0</span></button>
+                <button class="btn btn-subtle btn-sm" id="btn-upd-open-config">Feed &amp; VIP Key</button>
+                <button class="btn btn-subtle btn-sm" id="btn-upd-scan-models">Scan Models</button>
+                <button class="btn lab-btn-emerald btn-sm" id="btn-upd-refresh">Refresh Store</button>
+              </div>
             </div>
-            <div class="lab-btn-row">
-              <button class="btn btn-subtle btn-sm" id="btn-upd-scan-models">Scan Missing Models →</button>
-              <button class="btn lab-btn-emerald btn-sm" id="btn-upd-refresh">Check for Updates</button>
+
+            <!-- Compact Latest Announcement Ticker (1-line clickable strip) -->
+            <div class="store-ann-ticker" id="upd-ann-ticker" style="display:none;" role="button" tabindex="0">
+              <span class="doc-badge doc-badge-ok" id="upd-ticker-badge">NEW</span>
+              <strong id="upd-ticker-title">Release Notice</strong>
+              <span class="hint" id="upd-ticker-body"></span>
+              <span class="store-ticker-cta">Read all →</span>
+            </div>
+
+            <!-- Filter & Classification Bar -->
+            <div class="store-filter-bar">
+              <div class="store-filter-row">
+                <div class="gallery-source-switch" id="upd-mode-switch">
+                  <button class="gallery-switch-btn active" data-store-mode="task" type="button">By Task</button>
+                  <button class="gallery-switch-btn" data-store-mode="model" type="button">By Model</button>
+                </div>
+
+                <div class="store-tier-pills" id="upd-tier-pills">
+                  <button class="cat-pill active" data-store-tier="ALL" type="button">All Tiers</button>
+                  <button class="cat-pill" data-store-tier="standard" type="button">Standard</button>
+                  <button class="cat-pill" data-store-tier="vip" type="button">VIP</button>
+                  <button class="cat-pill store-xxx-toggle" id="btn-upd-xxx-toggle" type="button" title="Toggle 18+ Adult (XXX) workflows visibility">18+ XXX: Off</button>
+                </div>
+
+                <div class="store-right-tools">
+                  <div class="compact-search" style="width: 220px;">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+                    <input type="text" id="upd-store-search" placeholder="Search workflows or models...">
+                  </div>
+                  <div class="store-pager" id="upd-pager">
+                    <button class="btn btn-subtle btn-sm" id="btn-upd-prev-page" type="button" title="Previous Page">‹</button>
+                    <span class="hint mono-hint" id="upd-page-info">1 / 1</span>
+                    <button class="btn btn-subtle btn-sm" id="btn-upd-next-page" type="button" title="Next Page">›</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="category-pills store-cat-strip" id="upd-cat-pills"></div>
+              <div class="category-pills store-sub-strip" id="upd-subcat-pills" style="display:none;"></div>
+            </div>
+
+            <!-- Workflow Store Grid (Dynamic zero-scroll paged 2K cover cards) -->
+            <div class="store-cards-grid" id="upd-store-grid">
+              <div class="empty-state">Waiting for workflow store catalog...</div>
             </div>
           </div>
 
-          <div class="lab-setup-grid">
-            <div class="lab-card lab-card-wide">
-              <div class="lab-card-hdr">
-                <div>
-                  <h2>Control Center Status <span class="version-tag" id="upd-current-version">v4.2</span> <span class="version-tag" id="upd-git-badge" style="display:none;">git</span></h2>
-                  <span class="hint" id="upd-status-text">Click "Check for Updates" to fetch latest releases &amp; announcements.</span>
-                </div>
-                <div class="lab-btn-row">
-                  <button class="btn lab-btn-emerald btn-sm" id="btn-upd-git-pull" style="display:none;">Git Pull Update</button>
-                  <button class="btn lab-btn-emerald btn-sm" id="btn-upd-self-update" style="display:none;">Update Control Center</button>
+          <!-- DEDICATED WORKFLOW SHOWCASE VIEW -->
+          <div id="upd-detail-view" class="wfd-showcase" style="display:none;">
+            <div class="wfd-crumb-bar">
+              <div class="wfd-crumb-left">
+                <button class="btn btn-subtle btn-sm" id="btn-wfd-back" type="button">← Back to Store</button>
+                <div class="wfd-crumb-text">
+                  <span class="hint mono-hint" id="wfd-crumb-path">Category</span>
                 </div>
               </div>
-              <div class="add-loc-inputs" style="margin-top: 6px;">
-                <div class="input-group" style="flex: 2; min-width: 260px;">
-                  <label>Updates Manifest URL (GitHub Raw JSON)</label>
-                  <input type="text" id="input-upd-manifest-url" class="clean-input" placeholder="https://raw.githubusercontent.com/theshubzworld/ComfyUI-Lab-Center/main/manifest.json">
-                </div>
-                <div class="input-group" style="flex: 1; min-width: 180px;">
-                  <label>VIP Access Key (Optional)</label>
-                  <input type="password" id="input-upd-access-key" class="clean-input" placeholder="Optional private key">
-                </div>
-                <div style="display:flex; align-items:flex-end;">
-                  <button class="btn btn-subtle" id="btn-upd-save-config" type="button">Save Feed</button>
-                </div>
-              </div>
-              <div class="lab-action-msg" id="upd-config-msg"></div>
-            </div>
-
-            <div class="lab-card lab-card-wide">
-              <div class="lab-card-hdr">
-                <div>
-                  <h2>Announcements from Shubz</h2>
-                  <span class="hint">Release notes, new model recommendations, and studio notices</span>
-                </div>
-              </div>
-              <div class="announcements-list" id="upd-announcements-list">
-                <div class="empty-state">Checking announcements...</div>
+              <div class="lab-btn-row">
+                <span class="lab-action-msg" id="wfd-msg"></span>
+                <span class="doc-badge doc-badge-ok" id="wfd-tier-badge">STANDARD</span>
+                <span class="version-tag" id="wfd-ver-badge">v1.0</span>
+                <button class="btn lab-btn-emerald btn-sm" id="btn-wfd-install" type="button">Install Workflow</button>
               </div>
             </div>
 
-            <div class="lab-card lab-card-wide" id="upd-store-card">
-              <div class="lab-card-hdr">
-                <div>
-                  <h2>Shubz Workflow Store</h2>
-                  <span class="hint">Browse versioned workflows by category — click any workflow for What's New, Publish Guide &amp; missing model check</span>
+            <div class="wfd-showcase-grid">
+              <div class="wfd-left-col">
+                <div class="wfd-hero-card">
+                  <div class="wfd-hero-media">
+                    <img id="wfd-hero-img" alt="Workflow Cover" src="">
+                    <div class="wfd-hero-overlay">
+                      <div class="wfd-hero-badges" id="wfd-hero-badges"></div>
+                      <h2 id="wfd-title">Workflow Name</h2>
+                      <span class="hint" id="wfd-meta">Category · 8GB+ VRAM</span>
+                    </div>
+                  </div>
                 </div>
-                <div class="compact-search">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
-                  <input type="text" id="upd-store-search" placeholder="Filter workflows...">
-                </div>
-              </div>
-              <div class="category-pills" id="upd-cat-pills" style="margin-bottom:8px;"></div>
-              <div class="category-pills" id="upd-subcat-pills" style="display:none; margin-bottom:10px;"></div>
-              <div class="packs-grid" id="upd-store-grid">
-                <div class="empty-state">Waiting for workflow store catalog...</div>
-              </div>
-            </div>
 
-            <div class="lab-card lab-card-wide">
-              <div class="lab-card-hdr">
-                <div>
-                  <h2>Official Workflow Packs</h2>
-                  <span class="hint">Bulk bundle packs with automatic backup of previous workflows</span>
+                <div class="lab-card wfd-card-compact">
+                  <div class="wfd-section">
+                    <h4>What's New</h4>
+                    <p id="wfd-changelog" class="wfd-prose"></p>
+                  </div>
+                  <div class="wfd-section" id="wfd-guide-wrap" style="display:none; margin-top:10px;">
+                    <h4>Publish Guide</h4>
+                    <div class="wfd-guide-md" id="wfd-guide"></div>
+                  </div>
                 </div>
               </div>
-              <div class="packs-grid" id="upd-packs-grid">
-                <div class="empty-state">Checking available workflow packs...</div>
+
+              <div class="wfd-right-col">
+                <div class="lab-card wfd-card-compact" id="wfd-prompt-wrap" style="display:none;">
+                  <div class="wfd-section-hdr">
+                    <h4>Sample Prompt</h4>
+                    <button class="btn btn-subtle btn-sm" id="btn-wfd-copy-prompt" type="button">Copy Prompt</button>
+                  </div>
+                  <pre class="wfd-code-box" id="wfd-sample-prompt"></pre>
+                </div>
+
+                <div class="lab-card wfd-card-compact" id="wfd-settings-wrap" style="display:none;">
+                  <div class="wfd-section-hdr">
+                    <h4>Recommended Settings</h4>
+                    <button class="btn btn-subtle btn-sm" id="btn-wfd-copy-settings" type="button">Copy Settings</button>
+                  </div>
+                  <pre class="wfd-code-box" id="wfd-rec-settings"></pre>
+                </div>
+
+                <div class="lab-card wfd-card-compact">
+                  <div class="wfd-section-hdr">
+                    <h4>Required Models Readiness</h4>
+                    <button class="btn lab-btn-emerald btn-sm" id="btn-wfd-dl-missing" style="display:none;" type="button">Download Missing</button>
+                  </div>
+                  <div class="hf-results-list" id="wfd-models-list">
+                    <div class="empty-state">Checking local model libraries...</div>
+                  </div>
+                </div>
+
+                <div class="lab-card wfd-card-compact" id="wfd-history-wrap" style="display:none;">
+                  <h4>Version History</h4>
+                  <div class="wfd-history-list" id="wfd-history-list"></div>
+                </div>
               </div>
             </div>
           </div>
@@ -839,6 +900,7 @@
           <strong id="bar-count">0</strong> models selected • <strong id="bar-size">0.0 GB</strong>
         </span>
         <span class="bar-storage-hint" id="bar-storage-hint"></span>
+        <span class="bar-storage-hint" id="selection-error" role="status" aria-live="polite"></span>
       </div>
       <div class="bar-right" style="display: flex; align-items: center; gap: 14px;">
         <label class="clean-checkbox" style="font-size: 11.5px; color: var(--text-dim);">
@@ -946,46 +1008,75 @@
       </div>
     </div>
 
-    <!-- Workflow Store Detail Modal -->
-    <div class="settings-modal-bg" id="modal-wf-detail">
-      <div class="settings-card" style="max-width: 720px;">
+    <!-- Feed & VIP Key Modal -->
+    <div class="settings-modal-bg" id="modal-upd-config">
+      <div class="settings-card" style="max-width: 620px;">
         <div class="settings-header">
           <div class="settings-title-group">
-            <div class="settings-title-row">
-              <h2 id="wfd-title">Workflow Name</h2>
-              <span class="version-tag" id="wfd-ver-badge">v1.0</span>
-            </div>
-            <span class="settings-subtitle" id="wfd-meta">Category</span>
+            <div class="settings-title-row"><h2>Store Feed &amp; VIP Key</h2></div>
+            <span class="settings-subtitle">Configure remote manifest URL (or local test store), VIP access key, and 18+ visibility</span>
           </div>
-          <button class="close-btn" id="btn-close-wfd">&times;</button>
+          <button class="close-btn" id="btn-close-upd-config">&times;</button>
         </div>
-        <div class="settings-body" style="max-height: 70vh; overflow-y: auto;">
-          <div class="wfd-section">
-            <h4>What's New</h4>
-            <p id="wfd-changelog" class="wfd-prose"></p>
+        <div class="settings-body">
+          <div class="setting-row">
+            <label>Updates Manifest or Store Catalog URL (HTTPS or Local Path)</label>
+            <input type="text" id="input-upd-manifest-url" class="clean-input" placeholder="https://raw.githubusercontent.com/theshubzworld/ComfyUI-Lab-Center/main/manifest.json">
           </div>
-          <div class="wfd-section" id="wfd-guide-wrap" style="display:none;">
-            <h4>Publish Guide</h4>
-            <pre class="wfd-guide-box" id="wfd-guide"></pre>
+          <div class="setting-row">
+            <label>VIP Access Key / Private Repo Token (Optional)</label>
+            <input type="password" id="input-upd-access-key" class="clean-input" placeholder="Unlocks VIP tier &amp; private workflow repos">
           </div>
-          <div class="wfd-section">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
-              <h4 style="margin:0;">Required Models Readiness</h4>
-              <button class="btn lab-btn-emerald btn-sm" id="btn-wfd-dl-missing" style="display:none;">Download Missing Models</button>
-            </div>
-            <div class="hf-results-list" id="wfd-models-list">
-              <div class="empty-state">Checking local model libraries...</div>
-            </div>
+          <div class="setting-mirror-card">
+            <label class="clean-checkbox">
+              <input type="checkbox" id="chk-upd-include-xxx">
+              <div class="checkbox-text-group">
+                <span class="cb-title">Show Adult (18+ / XXX) Workflows</span>
+                <span class="cb-desc">Hidden by default. Enable only if you are 18+ and want to browse Adult tier workflows.</span>
+              </div>
+            </label>
           </div>
-          <div class="wfd-section" id="wfd-history-wrap" style="display:none;">
-            <h4>Version History</h4>
-            <div class="wfd-history-list" id="wfd-history-list"></div>
-          </div>
-          <div class="lab-action-msg" id="wfd-msg"></div>
+          <div class="lab-action-msg" id="upd-config-msg"></div>
         </div>
         <div class="settings-footer">
-          <button class="btn btn-subtle" id="btn-close-wfd-2" type="button">Close</button>
-          <button class="btn lab-btn-emerald" id="btn-wfd-install" type="button">Install Workflow</button>
+          <button class="btn btn-subtle" id="btn-close-upd-config-2" type="button">Cancel</button>
+          <button class="btn lab-btn-emerald" id="btn-upd-save-config" type="button">Save &amp; Reload Store</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Announcements Modal -->
+    <div class="settings-modal-bg" id="modal-upd-anns">
+      <div class="settings-card" style="max-width: 680px;">
+        <div class="settings-header">
+          <div class="settings-title-group">
+            <div class="settings-title-row"><h2>Announcements from Shubz</h2></div>
+            <span class="settings-subtitle">Release notes, new model recommendations, and studio notices</span>
+          </div>
+          <button class="close-btn" id="btn-close-upd-anns">&times;</button>
+        </div>
+        <div class="settings-body" style="max-height: 68vh; overflow-y: auto;">
+          <div class="announcements-list" id="upd-announcements-list">
+            <div class="empty-state">Checking announcements...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Official Workflow Packs Modal -->
+    <div class="settings-modal-bg" id="modal-upd-packs">
+      <div class="settings-card" style="max-width: 780px;">
+        <div class="settings-header">
+          <div class="settings-title-group">
+            <div class="settings-title-row"><h2>Official Workflow Packs</h2></div>
+            <span class="settings-subtitle">Bulk bundle packs with automatic _backups archival of previous versions</span>
+          </div>
+          <button class="close-btn" id="btn-close-upd-packs">&times;</button>
+        </div>
+        <div class="settings-body" style="max-height: 68vh; overflow-y: auto;">
+          <div class="packs-grid" id="upd-packs-grid">
+            <div class="empty-state">Checking available workflow packs...</div>
+          </div>
         </div>
       </div>
     </div>
@@ -1047,6 +1138,6 @@
 
   </div>
 
-  <script type="module" src="/static/js/main.js?v=4.2"></script>
+  <script type="module" src="/static/js/main.js?v=4.3"></script>
 </body>
 </html>

@@ -37,6 +37,7 @@ DEFAULT_SETTINGS = {
     "use_hf_engine": True,
     "updates_manifest_url": updates_manager.DEFAULT_MANIFEST_URL,
     "updates_access_key": "",
+    "include_xxx": False,
 }
 
 
@@ -60,6 +61,8 @@ def load_settings() -> dict:
                     settings["updates_manifest_url"] = data["updates_manifest_url"].strip() or updates_manager.DEFAULT_MANIFEST_URL
                 if isinstance(data.get("updates_access_key"), str):
                     settings["updates_access_key"] = data["updates_access_key"].strip()
+                if "include_xxx" in data:
+                    settings["include_xxx"] = bool(data["include_xxx"])
         except Exception as e:
             print(f"[WARN] Failed to load settings.json: {e}")
     return settings
@@ -73,6 +76,7 @@ def save_settings(settings: dict):
             "use_hf_engine": bool(settings.get("use_hf_engine", True)),
             "updates_manifest_url": str(settings.get("updates_manifest_url") or updates_manager.DEFAULT_MANIFEST_URL).strip(),
             "updates_access_key": str(settings.get("updates_access_key") or "").strip(),
+            "include_xxx": bool(settings.get("include_xxx", False)),
         }
         lab_ops.atomic_write_json(SETTINGS_PATH, payload)
     except Exception as e:
@@ -335,7 +339,28 @@ def api_updates_feed():
         manifest_url=CURRENT_SETTINGS.get("updates_manifest_url", ""),
         access_key=CURRENT_SETTINGS.get("updates_access_key", ""),
         lab_root=LAB_ROOT,
+        include_xxx=bool(CURRENT_SETTINGS.get("include_xxx", False)),
     )
+
+
+@app.get("/api/updates/cover")
+def api_updates_cover(base_url: str = "", rel: str = "", w: int = 420):
+    if not base_url or not rel:
+        return Response(status_code=404)
+    try:
+        raw, mime = updates_manager.get_cached_cover(
+            base_url=base_url,
+            rel_path=rel,
+            width=w,
+            access_key=CURRENT_SETTINGS.get("updates_access_key", ""),
+        )
+        return Response(
+            content=raw,
+            media_type=mime,
+            headers={"Cache-Control": "public, max-age=3600"},
+        )
+    except Exception:
+        return Response(status_code=404)
 
 
 @app.post("/api/updates/git-pull")
@@ -346,6 +371,7 @@ def api_updates_git_pull():
 class UpdatesConfigRequest(BaseModel):
     manifest_url: Optional[str] = None
     access_key: Optional[str] = None
+    include_xxx: Optional[bool] = None
 
 
 @app.post("/api/updates/config")
@@ -354,15 +380,19 @@ def api_updates_config(req: UpdatesConfigRequest):
         CURRENT_SETTINGS["updates_manifest_url"] = req.manifest_url.strip() or updates_manager.DEFAULT_MANIFEST_URL
     if req.access_key is not None:
         CURRENT_SETTINGS["updates_access_key"] = req.access_key.strip()
+    if req.include_xxx is not None:
+        CURRENT_SETTINGS["include_xxx"] = bool(req.include_xxx)
     save_settings(CURRENT_SETTINGS)
     return {
         "success": True,
         "manifest_url": CURRENT_SETTINGS["updates_manifest_url"],
         "has_access_key": bool(CURRENT_SETTINGS["updates_access_key"]),
+        "include_xxx": bool(CURRENT_SETTINGS.get("include_xxx", False)),
         "feed": updates_manager.fetch_updates_feed(
             manifest_url=CURRENT_SETTINGS["updates_manifest_url"],
             access_key=CURRENT_SETTINGS["updates_access_key"],
             lab_root=LAB_ROOT,
+            include_xxx=bool(CURRENT_SETTINGS.get("include_xxx", False)),
         ),
     }
 
