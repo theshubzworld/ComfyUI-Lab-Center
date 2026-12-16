@@ -589,6 +589,44 @@ class TestLabCenterCore(unittest.TestCase):
             self.assertEqual(orig_wf["cover_image"], "assets/covers/flux-studio-base.webp")
             self.assertEqual(orig_wf["sample_prompt"], "studio fashion portrait")
 
+    def test_16_unet_only_model_family_ignores_qwen_encoders(self):
+        admin_dir = os.path.join(KIT_ROOT, "AdminPublisher")
+        if admin_dir not in sys.path:
+            sys.path.insert(0, admin_dir)
+        import ai_writer  # type: ignore
+        import store_manager  # type: ignore
+
+        boogu_with_qwen_clip = json.dumps({
+            "nodes": [
+                {"id": 1, "type": "UNETLoader", "widgets_values": ["boogu_image_turbo_fp8_scaled.safetensors"]},
+                {"id": 2, "type": "CLIPLoader", "widgets_values": ["qwen3vl_8b_fp8_scaled.safetensors", "lumina2"]},
+                {"id": 3, "type": "VAELoader", "widgets_values": ["ae.safetensors"]},
+            ],
+            "version": 0.4,
+        })
+        meta = ai_writer.extract_workflow_metadata(boogu_with_qwen_clip)
+        self.assertEqual(meta["base_models"], ["boogu_image_turbo_fp8_scaled.safetensors"])
+        self.assertIn("qwen3vl_8b_fp8_scaled.safetensors", meta["models"])
+
+        cls = store_manager.classify_workflow(["0-IMAGE"], "Custom Studio Render", meta["models"], base_models=meta["base_models"])
+        self.assertNotEqual(cls["model_family"], "Qwen")
+        self.assertEqual(cls["model_subfamily"], "Boogu Image")
+        self.assertNotIn("Qwen", cls["tags"])
+
+        # True Qwen Diffusion UNET must still classify cleanly under Qwen
+        qwen_img = json.dumps({
+            "nodes": [
+                {"id": 1, "type": "UNETLoader", "widgets_values": ["qwen_image_2.1_bf16.safetensors"]},
+                {"id": 2, "type": "CLIPLoader", "widgets_values": ["qwen3vl_8b_int8_convrot.safetensors"]},
+            ],
+            "version": 0.4,
+        })
+        qmeta = ai_writer.extract_workflow_metadata(qwen_img)
+        self.assertEqual(qmeta["base_models"], ["qwen_image_2.1_bf16.safetensors"])
+        qcls = store_manager.classify_workflow(["4-FACESWAP"], "Portrait Swap", qmeta["models"], base_models=qmeta["base_models"])
+        self.assertEqual(qcls["model_family"], "Qwen")
+        self.assertIn("Qwen", qcls["tags"])
+
 
 if __name__ == "__main__":
     suite = unittest.defaultTestLoader.loadTestsFromTestCase(TestLabCenterCore)
