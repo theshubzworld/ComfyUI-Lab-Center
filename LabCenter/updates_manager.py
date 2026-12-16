@@ -29,12 +29,12 @@ except Exception:
 import lab_ops
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-LABCENTER_VERSION = "4.3.1"
+LABCENTER_VERSION = "4.3.2"
 DEFAULT_MANIFEST_URL = "https://raw.githubusercontent.com/theshubzworld/ComfyUI-Lab-Center/main/manifest.json"
-INSTALLED_PACKS_PATH = os.path.join(BASE_DIR, "installed_packs.json")
-INSTALLED_WORKFLOWS_PATH = os.path.join(BASE_DIR, "installed_workflows.json")
-UPDATES_CACHE_PATH = os.path.join(BASE_DIR, ".updates_cache.json")
-WORKFLOWS_CATALOG_CACHE_PATH = os.path.join(BASE_DIR, ".workflows_catalog_cache.json")
+INSTALLED_PACKS_PATH = lab_ops.resolve_user_data_file("installed_packs.json", BASE_DIR)
+INSTALLED_WORKFLOWS_PATH = lab_ops.resolve_user_data_file("installed_workflows.json", BASE_DIR)
+UPDATES_CACHE_PATH = lab_ops.resolve_user_data_file(".updates_cache.json", BASE_DIR)
+WORKFLOWS_CATALOG_CACHE_PATH = lab_ops.resolve_user_data_file(".workflows_catalog_cache.json", BASE_DIR)
 STORE_THUMBS_CACHE_DIR = os.path.join(tempfile.gettempdir(), "labcenter_store_thumbs")
 
 PRESERVE_CLIENT_FILES = {
@@ -707,7 +707,7 @@ def apply_labcenter_update(lab_root: str, download_url: str, access_key: str = "
         dst_lc = os.path.join(lab_root, "LabCenter")
         os.makedirs(dst_lc, exist_ok=True)
         for root, dirs, files in os.walk(src_lc):
-            dirs[:] = [d for d in dirs if d not in ("__pycache__", ".thumb_cache", "models")]
+            dirs[:] = [d for d in dirs if d not in ("__pycache__", ".thumb_cache", "models", "user_data")]
             rel = os.path.relpath(root, src_lc)
             out_dir = dst_lc if rel == "." else os.path.join(dst_lc, rel)
             os.makedirs(out_dir, exist_ok=True)

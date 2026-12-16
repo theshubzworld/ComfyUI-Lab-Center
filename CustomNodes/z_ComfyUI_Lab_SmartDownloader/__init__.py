@@ -65,12 +65,19 @@ def _find_labcenter_dir() -> Optional[str]:
     return None
 
 
-def _load_labcenter_locations() -> List[Dict]:
+def _resolve_labcenter_state_file(filename: str) -> Optional[str]:
     lc = _find_labcenter_dir()
     if not lc:
-        return []
-    loc_file = os.path.join(lc, "locations.json")
-    if not os.path.isfile(loc_file):
+        return None
+    for cand in (os.path.join(lc, "user_data", filename), os.path.join(lc, filename)):
+        if os.path.isfile(cand):
+            return cand
+    return None
+
+
+def _load_labcenter_locations() -> List[Dict]:
+    loc_file = _resolve_labcenter_state_file("locations.json")
+    if not loc_file:
         return []
     try:
         with open(loc_file, "r", encoding="utf-8") as f:
@@ -84,11 +91,8 @@ def _load_labcenter_token() -> str:
     env_tok = os.environ.get("HF_TOKEN", "").strip()
     if env_tok:
         return env_tok
-    lc = _find_labcenter_dir()
-    if not lc:
-        return ""
-    tok_file = os.path.join(lc, "hf_token.txt")
-    if not os.path.isfile(tok_file):
+    tok_file = _resolve_labcenter_state_file("hf_token.txt")
+    if not tok_file:
         return ""
     try:
         with open(tok_file, "r", encoding="utf-8") as f:
@@ -102,11 +106,8 @@ def _load_labcenter_token() -> str:
 
 
 def _load_labcenter_settings() -> Dict:
-    lc = _find_labcenter_dir()
-    if not lc:
-        return {}
-    set_file = os.path.join(lc, "settings.json")
-    if not os.path.isfile(set_file):
+    set_file = _resolve_labcenter_state_file("settings.json")
+    if not set_file:
         return {}
     try:
         with open(set_file, "r", encoding="utf-8") as f:

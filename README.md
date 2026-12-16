@@ -2,34 +2,35 @@
 
 A universal, zero-hardcoding Studio Control Center for portable **ComfyUI** installations (`App\ComfyUI`, official `ComfyUI_windows_portable`, or flat `main.py` installs).
 
-## Features
-- **Launchpad & Smart Console:** Start (SageAttention / Standard), Restart, Stop, live `:8188` detection, and a resizable smart-scroll terminal.
-- **Models & Workflows:** Workflow Packs, deduplicated All Models catalog, installed + drag-and-drop `.json` workflow scanner, live Hugging Face fallback search, custom URL downloader, and concurrent queue.
-- **Model Libraries (`extra_model_paths.yaml`):** Connect unlimited external model drives without UAC symlinks, auto-discover chained YAMLs, verify live model counts from `:8188`, and clean on-disk duplicate weights.
-- **SmartDownloader Companion Hook (`z_ComfyUI_Lab_SmartDownloader`):** Transparently upgrades ComfyUI-Studio-nodes' `HuggingFaceDownloader` to skip models already on disk across all connected libraries.
-- **Fast WebP Gallery:** Disk-cached WebP thumbnails for Output/Input folders + Lightbox + Copy to Input.
-- **Updates & Hub + Support Bundle:** Git-clone (`git pull`) & `.zip` self-updates, 1-click Git/ZIP Workflow Packs, Announcements feed, Setup Doctor, and 1-click sanitized Support Bundle `.zip` (strips tokens/keys).
+## Key Features
+- **Workflow Store & Dedicated Showcase (`v4.3+`):** Browse Shubz versioned workflows with 2K WebP covers, filter **By Task** or **By Model** (`FLUX`, `Wan 2.2`, `Qwen`, `LTX Video`, `SDXL`), inspect **What's New**, **Publish Guides**, **Sample Prompts**, **Required Models Readiness**, and install/update with automatic `_backups/` archival.
+- **Model Downloader & Workflow `.json` Scanner:** Deduplicated catalog, drag-and-drop workflow `.json` dependency checker, live Hugging Face search, custom URL downloader, and concurrent download queue.
+- **Model Folders (`extra_model_paths.yaml`):** Connect unlimited external drives dynamically across all mounted drives without UAC symlinks, auto-discover chained YAMLs, verify live `:8188` paths, and remove duplicate weights.
+- **SmartDownloader Companion Hook (`z_ComfyUI_Lab_SmartDownloader`):** Transparently hooks `HuggingFaceDownloader` inside ComfyUI to reuse models already present across any connected drive.
+- **Launchpad & Smart Console:** Start (`SageAttention` / `Standard`), Restart, Stop, live `:8188` detection, and scrollable logs.
+- **Fast WebP Gallery:** Disk-cached thumbnails for Output/Input folders + Lightbox + Copy to Input.
+- **Diagnostics & Clean Runtime State:** All user configs (`locations.json`, `settings.json`, `hf_token.txt`, caches) live cleanly inside `LabCenter\user_data\`, preserved across updates, plus 1-click sanitized Support Bundle `.zip` exports (never includes tokens/keys).
 
-## Quick Install via `git clone`
+## Quick Install
 
-### Option A — Deploy into any ComfyUI Portable folder
+### Option A — Download Release `.zip` (Recommended)
+1. Download the latest `ComfyUI-Lab-Center.zip` from [GitHub Releases](https://github.com/theshubzworld/ComfyUI-Lab-Center/releases/latest).
+2. Extract it into your ComfyUI root folder (next to `App\ComfyUI` or `ComfyUI_windows_portable`).
+3. Copy `CustomNodes\z_ComfyUI_Lab_SmartDownloader` into `ComfyUI\custom_nodes\`.
+4. Launch **`COMFYUI-LAB.bat`**.
+
+### Option B — Clone via Git (Enables 1-click `Git Pull`)
 ```bat
+cd /d "D:\Path\To\Your\ComfyUI_Root"
 git clone https://github.com/theshubzworld/ComfyUI-Lab-Center.git
-cd ComfyUI-Lab-Center
-deploy_to_lab.bat "D:\Path\To\Your\ComfyUI"
+copy ComfyUI-Lab-Center\COMFYUI-LAB.bat .
+xcopy /E /I /Y ComfyUI-Lab-Center\CustomNodes\z_ComfyUI_Lab_SmartDownloader App\ComfyUI\custom_nodes\z_ComfyUI_Lab_SmartDownloader
 ```
-
-### Option B — Clone directly into a ComfyUI root (enables 1-click `Git Pull Update` inside Updates & Hub)
-```bat
-cd /d "D:\Path\To\Your\ComfyUI"
-git clone https://github.com/theshubzworld/ComfyUI-Lab-Center.git LabCenter_Repo
-copy LabCenter_Repo\COMFYUI-LAB.bat .
-```
-*(Or run `deploy_to_lab.py` to copy `LabCenter/`, `COMFYUI-LAB.bat`, and `z_ComfyUI_Lab_SmartDownloader` cleanly.)*
+*(For official `ComfyUI_windows_portable` or flat installs without `App\`, copy `z_ComfyUI_Lab_SmartDownloader` into `ComfyUI\custom_nodes\` or `custom_nodes\`.)*
 
 ## Run Automated Tests
 ```bat
-"D:\Path\To\ComfyUI\App\python_embeded\python.exe" tests\test_labcenter.py
+"D:\Path\To\ComfyUI\python_embeded\python.exe" tests\test_labcenter.py
 ```
 
 ---

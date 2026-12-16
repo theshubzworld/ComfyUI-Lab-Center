@@ -1,4 +1,5 @@
 # Runtime & machine-specific files (NEVER commit or overwrite on git pull)
+LabCenter/user_data/
 LabCenter/locations.json
 LabCenter/settings.json
 LabCenter/hf_token.txt

@@ -5,10 +5,10 @@ from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from typing import Optional
 
-from lab_ops import detect_lab_version, find_comfy_dir, find_lab_root, find_models_manifest_dirs
+from lab_ops import detect_lab_version, find_comfy_dir, find_lab_root, find_models_manifest_dirs, resolve_user_data_file
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-OUTPUT_CATALOG = os.path.join(BASE_DIR, "catalog.json")
+OUTPUT_CATALOG = resolve_user_data_file("catalog.json", BASE_DIR)
 LOCAL_MODELS_TXT = os.path.join(BASE_DIR, "models.txt")
 
 
@@ -16,7 +16,7 @@ def load_hf_token() -> str:
     token = os.environ.get("HF_TOKEN", "").strip()
     if token:
         return token
-    token_file = os.path.join(BASE_DIR, "hf_token.txt")
+    token_file = resolve_user_data_file("hf_token.txt", BASE_DIR)
     if os.path.exists(token_file):
         try:
             with open(token_file, "r", encoding="utf-8") as f:

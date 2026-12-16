@@ -12,6 +12,30 @@ from collections import deque
 from typing import Any, Dict, List, Optional
 
 
+LABCENTER_DIR = os.path.dirname(os.path.abspath(__file__))
+
+
+def get_user_data_dir(base_dir: Optional[str] = None, create: bool = False) -> str:
+    d = os.path.join(base_dir or LABCENTER_DIR, "user_data")
+    if create:
+        os.makedirs(d, exist_ok=True)
+    return d
+
+
+def resolve_user_data_file(filename: str, base_dir: Optional[str] = None) -> str:
+    """Return path inside LabCenter/user_data/, auto-migrating any legacy root file cleanly."""
+    root = base_dir or LABCENTER_DIR
+    dst = os.path.join(get_user_data_dir(root, create=False), filename)
+    legacy = os.path.join(root, filename)
+    if os.path.isfile(legacy) and not os.path.exists(dst):
+        try:
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            shutil.move(legacy, dst)
+        except Exception:
+            return legacy
+    return dst
+
+
 def atomic_write_text(path: str, content: str, encoding: str = "utf-8"):
     """Atomically write text file via temp file + os.replace to prevent corruption."""
     parent = os.path.dirname(os.path.abspath(path))
@@ -1045,7 +1069,7 @@ def get_or_create_thumbnail(lab_root: str, source: str, rel_path: str, max_px: i
     except OSError:
         return None
 
-    cache_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".thumb_cache")
+    cache_dir = os.path.join(get_user_data_dir(create=True), ".thumb_cache")
     os.makedirs(cache_dir, exist_ok=True)
     key_raw = f"{target}|{st.st_mtime_ns}|{st.st_size}|{max_px}".encode("utf-8", errors="ignore")
     cache_file = os.path.join(cache_dir, hashlib.md5(key_raw).hexdigest() + ".webp")

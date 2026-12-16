@@ -1,16 +1,35 @@
+import contextlib
+import ctypes
 import os
 import json
 import re
 import shutil
+import string
+import threading
 import time
 from typing import List, Dict, Any, Optional, Tuple
 
+import lab_ops
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-LOCATIONS_FILE = os.path.join(BASE_DIR, "locations.json")
+LOCATIONS_FILE = lab_ops.resolve_user_data_file("locations.json", BASE_DIR)
 
 MODEL_EXTENSIONS = (
     ".safetensors", ".bin", ".pth", ".pt", ".onnx", ".sft", ".engine", ".ckpt", ".gguf"
 )
+
+
+def _list_mounted_drives() -> List[str]:
+    """Enumerate all mounted drive roots cleanly (Windows logical drives + Unix fallback)."""
+    try:
+        if os.name == "nt":
+            bitmask = ctypes.windll.kernel32.GetLogicalDrives()
+            drives = [f"{ch}:\\" for idx, ch in enumerate(string.ascii_uppercase) if bitmask & (1 << idx)]
+            if drives:
+                return drives
+    except Exception:
+        pass
+    return [d for d in ("C:\\", "D:\\", "E:\\", "/") if os.path.exists(d)]
 
 def get_drive_space(path: str) -> Dict[str, Any]:
     try:
@@ -48,18 +67,25 @@ def _smart_location_name(path: str) -> str:
 
 
 class LocationsManager:
-    def __init__(self, default_path: str):
+    def __init__(self, default_path: str, async_index: bool = False):
         self.default_path = os.path.abspath(default_path)
         self.locations: List[Dict[str, Any]] = []
         self.search_all_locations = True
         self._file_mtime: float = 0.0
-        
-        # In-memory fast filename index: { loc_id: { filename_lower: (full_path, size_bytes) } }
-        self._indexes: Dict[str, Dict[str, Tuple[str, int]]] = {}
+        self._lock = threading.RLock()
+
+        # Folder-aware filename index: { loc_id: { filename_lower: [(rel_folder_lower, full_path, size_bytes), ...] } }
+        self._indexes: Dict[str, Dict[str, Any]] = {}
         self._stats: Dict[str, Dict[str, Any]] = {}
-        
+
         self.load()
-        self.rebuild_all_indexes()
+        if async_index:
+            threading.Thread(target=self.rebuild_all_indexes, daemon=True).start()
+        else:
+            self.rebuild_all_indexes()
+
+    def _get_lock(self):
+        return getattr(self, "_lock", None) or contextlib.nullcontext()
 
     def _sync_from_disk_if_changed(self):
         try:
@@ -127,7 +153,8 @@ class LocationsManager:
             "locations": self.locations
         }
         try:
-            tmp_path = f"{LOCATIONS_FILE}.tmp.{os.getpid()}"
+            os.makedirs(os.path.dirname(os.path.abspath(LOCATIONS_FILE)), exist_ok=True)
+            tmp_path = f"{LOCATIONS_FILE}.tmp.{os.getpid()}.{threading.get_ident()}"
             with open(tmp_path, "w", encoding="utf-8") as f:
                 json.dump(data, f, indent=2)
             os.replace(tmp_path, LOCATIONS_FILE)
@@ -135,42 +162,62 @@ class LocationsManager:
         except Exception as e:
             print(f"[WARN] Failed to save locations: {e}")
 
-    def build_location_index(self, loc_id: str) -> Dict[str, Tuple[str, int]]:
-        """Scans a location directory and indexes all model files for fast O(1) lookup."""
+    def build_location_index(self, loc_id: str) -> Dict[str, Any]:
+        """Scans a location directory and indexes all model files with subfolder awareness."""
         loc = next((l for l in self.locations if l.get("id") == loc_id), None)
         if not loc:
             return {}
 
         base_path = loc.get("path")
         if not base_path or not os.path.exists(base_path):
-            self._indexes[loc_id] = {}
+            with self._get_lock():
+                self._indexes[loc_id] = {}
             return {}
 
-        index: Dict[str, Tuple[str, int]] = {}
-        
-        # If the path points to ComfyUI root and has models/ subfolder, search models/ as well
+        index: Dict[str, List[Tuple[str, str, int]]] = {}
+
+        # If the path points to ComfyUI root and has models/ subfolder, search models/ cleanly too
         search_paths = [base_path]
         models_sub = os.path.join(base_path, "models")
-        if os.path.isdir(models_sub) and models_sub != base_path:
-            search_paths.append(models_sub)
+        if os.path.isdir(models_sub) and os.path.normcase(models_sub) != os.path.normcase(base_path):
+            search_paths = [models_sub]
 
         for sp in search_paths:
             try:
-                for root, dirs, files in os.walk(sp):
+                for root, _dirs, files in os.walk(sp):
+                    rel = os.path.relpath(root, sp).replace("\\", "/").lower()
+                    rel = "" if rel == "." else rel
                     for file in files:
                         lower_name = file.lower()
                         if lower_name.endswith(MODEL_EXTENSIONS):
                             full_path = os.path.join(root, file)
                             try:
                                 sz = os.path.getsize(full_path)
-                                index[lower_name] = (full_path, sz)
+                                index.setdefault(lower_name, []).append((rel, full_path, sz))
                             except OSError:
                                 pass
             except Exception as e:
                 print(f"[WARN] Error scanning location {base_path}: {e}")
 
-        self._indexes[loc_id] = index
+        with self._get_lock():
+            self._indexes[loc_id] = index
         return index
+
+    @staticmethod
+    def _pick_indexed_match(entry: Any, expected_folder: str) -> Optional[Tuple[str, int]]:
+        if not entry:
+            return None
+        if isinstance(entry, tuple) and len(entry) == 2:
+            return entry
+        if isinstance(entry, list):
+            fld = (expected_folder or "").strip().replace("\\", "/").strip("/").lower()
+            if fld:
+                for rel, full_path, sz in entry:
+                    if rel == fld or rel.startswith(fld + "/") or ("/" + fld + "/") in ("/" + rel + "/"):
+                        return full_path, sz
+            _rel, full_path, sz = entry[0]
+            return full_path, sz
+        return None
 
     def rebuild_all_indexes(self):
         """Rebuilds file indexes for all target locations."""
@@ -364,11 +411,13 @@ class LocationsManager:
                 "path": temp_path
             }
 
-        # Check Primary filename index (in case user stored in different subfolder)
-        prim_index = self._indexes.get(primary_id, {})
+        # Check Primary filename index (folder-aware match first)
+        with self._get_lock():
+            prim_entry = self._indexes.get(primary_id, {}).get(filename.lower())
         fname_lower = filename.lower()
-        if fname_lower in prim_index:
-            indexed_path, sz = prim_index[fname_lower]
+        prim_hit = self._pick_indexed_match(prim_entry, folder)
+        if prim_hit:
+            indexed_path, sz = prim_hit
             if expected_size == 0 or sz >= (expected_size * 0.95):
                 return {
                     "status": "downloaded",
@@ -409,10 +458,12 @@ class LocationsManager:
                                 "path": check_p
                             }
 
-                # Try secondary index lookup
-                loc_index = self._indexes.get(loc_id, {})
-                if fname_lower in loc_index:
-                    indexed_path, sz = loc_index[fname_lower]
+                # Try secondary index lookup (folder-aware match first)
+                with self._get_lock():
+                    loc_entry = self._indexes.get(loc_id, {}).get(fname_lower)
+                sec_hit = self._pick_indexed_match(loc_entry, folder)
+                if sec_hit:
+                    indexed_path, sz = sec_hit
                     if expected_size == 0 or sz >= (expected_size * 0.95):
                         return {
                             "status": "found_secondary",
@@ -481,8 +532,8 @@ class LocationsManager:
                 except Exception:
                     pass
 
-        # Also check common drives
-        for drive in ["C:\\", "D:\\", "E:\\"]:
+        # Check all mounted drives dynamically (C:, D:, F:, NAS mapped drives, etc.)
+        for drive in _list_mounted_drives():
             if os.path.exists(drive):
                 try:
                     for entry in os.listdir(drive):

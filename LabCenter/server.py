@@ -27,9 +27,9 @@ from download_engine import DownloadEngine
 from locations_manager import LocationsManager, get_drive_space
 
 LAB_ROOT = lab_ops.find_lab_root(BASE_DIR)
-CATALOG_PATH = os.path.join(BASE_DIR, "catalog.json")
-TOKEN_PATH = os.path.join(BASE_DIR, "hf_token.txt")
-SETTINGS_PATH = os.path.join(BASE_DIR, "settings.json")
+CATALOG_PATH = lab_ops.resolve_user_data_file("catalog.json", BASE_DIR)
+TOKEN_PATH = lab_ops.resolve_user_data_file("hf_token.txt", BASE_DIR)
+SETTINGS_PATH = lab_ops.resolve_user_data_file("settings.json", BASE_DIR)
 
 DEFAULT_SETTINGS = {
     "max_workers": 3,
@@ -89,7 +89,7 @@ def get_default_models_dir() -> str:
         models_dir = os.path.join(comfy_dir, "models")
         os.makedirs(models_dir, exist_ok=True)
         return os.path.abspath(models_dir)
-    fallback = os.path.join(BASE_DIR, "models")
+    fallback = os.path.join(lab_ops.get_user_data_dir(BASE_DIR), "models")
     os.makedirs(fallback, exist_ok=True)
     return os.path.abspath(fallback)
 
@@ -153,7 +153,7 @@ DEFAULT_MODELS_DIR = get_default_models_dir()
 CURRENT_HF_TOKEN = load_hf_token()
 CURRENT_SETTINGS = load_settings()
 
-locations_mgr = LocationsManager(default_path=DEFAULT_MODELS_DIR)
+locations_mgr = LocationsManager(default_path=DEFAULT_MODELS_DIR, async_index=True)
 primary_loc = locations_mgr.get_primary()
 lab_ops.sync_extra_model_paths(LAB_ROOT, locations_mgr.get_locations())
 
@@ -165,7 +165,7 @@ engine = DownloadEngine(
     use_hf_engine=CURRENT_SETTINGS["use_hf_engine"],
 )
 
-app = FastAPI(title="ComfyUI Lab Center", version="4.3.1")
+app = FastAPI(title="ComfyUI Lab Center", version="4.3.2")
 
 
 @app.middleware("http")

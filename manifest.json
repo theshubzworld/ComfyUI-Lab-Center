@@ -1,7 +1,7 @@
 {
-  "latest_labcenter_version": "4.3.1",
+  "latest_labcenter_version": "4.3.2",
   "labcenter_update_url": "https://github.com/theshubzworld/ComfyUI-Lab-Center/releases/latest/download/ComfyUI-Lab-Center.zip",
-  "labcenter_changelog": "v4.3.1: Smooth continuous vertical scrolling in Workflow Store + improved cover fallback rendering.",
+  "labcenter_changelog": "v4.3.2: Clean LabCenter/user_data/ state isolation, all-drive auto-discovery, subfolder-aware model indexing, and async startup.",
   "workflows_catalog_url": "https://raw.githubusercontent.com/theshubzworld/ComfyUI-Lab-Workflows/main/workflows_catalog.json",
   "announcements": [
     {

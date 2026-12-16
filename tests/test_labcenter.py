@@ -24,17 +24,20 @@ import updates_manager  # noqa: E402
 class TestLabCenterCore(unittest.TestCase):
     def test_01_clean_master_kit_gate(self):
         """Master LAB_UNIVERSAL_KIT must NEVER contain personal tokens, runtime JSONs, or caches."""
-        forbidden = ["locations.json", "settings.json", "catalog.json", ".thumb_cache"]
+        forbidden = ["user_data", "locations.json", "settings.json", "catalog.json", ".thumb_cache"]
         for name in forbidden:
             self.assertFalse(
                 os.path.exists(os.path.join(LABCENTER_DIR, name)),
                 f"Runtime file leaked into master kit: {name}",
             )
-        token_file = os.path.join(LABCENTER_DIR, "hf_token.txt")
-        if os.path.isfile(token_file):
-            with open(token_file, "r", encoding="utf-8") as f:
-                lines = [ln.strip() for ln in f if ln.strip() and not ln.strip().startswith("#")]
-            self.assertEqual(lines, [], "Personal HF token leaked into master kit hf_token.txt!")
+        for token_file in (
+            os.path.join(LABCENTER_DIR, "hf_token.txt"),
+            os.path.join(LABCENTER_DIR, "user_data", "hf_token.txt"),
+        ):
+            if os.path.isfile(token_file):
+                with open(token_file, "r", encoding="utf-8") as f:
+                    lines = [ln.strip() for ln in f if ln.strip() and not ln.strip().startswith("#")]
+                self.assertEqual(lines, [], "Personal HF token leaked into master kit hf_token.txt!")
 
     def test_02_atomic_write_leaves_no_temp_files(self):
         with tempfile.TemporaryDirectory() as td:
@@ -260,10 +263,12 @@ class TestLabCenterCore(unittest.TestCase):
         tpl = os.path.join(KIT_ROOT, "manifest.json")
         self.assertTrue(os.path.isfile(tpl))
 
-        # Test manifest parsing against local template (cleanup cache file after)
+        # Test manifest parsing against local template (cleanup cache files after)
         prev_cache = updates_manager.UPDATES_CACHE_PATH
+        prev_wf_cache = updates_manager.WORKFLOWS_CATALOG_CACHE_PATH
         with tempfile.TemporaryDirectory() as td:
             updates_manager.UPDATES_CACHE_PATH = os.path.join(td, ".updates_cache.json")
+            updates_manager.WORKFLOWS_CATALOG_CACHE_PATH = os.path.join(td, ".workflows_catalog_cache.json")
             try:
                 feed = updates_manager.fetch_updates_feed(manifest_url=tpl)
                 self.assertTrue(feed["success"])
@@ -271,6 +276,7 @@ class TestLabCenterCore(unittest.TestCase):
                 self.assertGreaterEqual(len(feed["workflow_packs"]), 2)
             finally:
                 updates_manager.UPDATES_CACHE_PATH = prev_cache
+                updates_manager.WORKFLOWS_CATALOG_CACHE_PATH = prev_wf_cache
 
             # Test sanitized Support Bundle .zip
             os.makedirs(os.path.join(td, "ComfyUI", "models"))
@@ -293,7 +299,7 @@ class TestLabCenterCore(unittest.TestCase):
         self.assertTrue(os.path.isfile(gi))
         with open(gi, "r", encoding="utf-8") as f:
             gi_text = f.read()
-        for pattern in ("LabCenter/locations.json", "LabCenter/settings.json", "LabCenter/hf_token.txt", "LabCenter/.thumb_cache/"):
+        for pattern in ("LabCenter/user_data/", "LabCenter/locations.json", "LabCenter/settings.json", "LabCenter/hf_token.txt", "LabCenter/.thumb_cache/"):
             self.assertIn(pattern, gi_text)
 
         git_exe = lab_ops.find_git_exe(KIT_ROOT)
@@ -732,6 +738,53 @@ class TestLabCenterCore(unittest.TestCase):
                 updates_manager.WORKFLOWS_CATALOG_CACHE_PATH = prev_wf_cache
                 updates_manager.INSTALLED_WORKFLOWS_PATH = prev_inst_wf
                 updates_manager.STORE_THUMBS_CACHE_DIR = prev_thumb_dir
+
+    def test_18_user_data_isolation_folder_index_and_drives(self):
+        """Verify user_data auto-migration, subfolder collision safety, async indexing & mounted drive enumeration."""
+        import time
+
+        with tempfile.TemporaryDirectory() as td:
+            # 1. Auto-migration of legacy root file into user_data/
+            legacy_root = os.path.join(td, "LabCenter")
+            os.makedirs(legacy_root, exist_ok=True)
+            legacy_file = os.path.join(legacy_root, "locations.json")
+            with open(legacy_file, "w", encoding="utf-8") as f:
+                json.dump({"locations": [{"id": "loc-default", "path": td}]}, f)
+            migrated = lab_ops.resolve_user_data_file("locations.json", legacy_root)
+            self.assertEqual(os.path.normcase(migrated), os.path.normcase(os.path.join(legacy_root, "user_data", "locations.json")))
+            self.assertTrue(os.path.isfile(migrated))
+            self.assertFalse(os.path.exists(legacy_file))
+
+            # 2. Subfolder-aware index prevents filename collision overwrites + async startup indexing works
+            prev_loc = lm.LOCATIONS_FILE
+            models_dir = os.path.join(td, "ComfyModels")
+            os.makedirs(os.path.join(models_dir, "checkpoints"), exist_ok=True)
+            os.makedirs(os.path.join(models_dir, "loras"), exist_ok=True)
+            with open(os.path.join(models_dir, "checkpoints", "shared.safetensors"), "wb") as f:
+                f.write(b"A" * 1024)
+            with open(os.path.join(models_dir, "loras", "shared.safetensors"), "wb") as f:
+                f.write(b"B" * 2048)
+
+            try:
+                lm.LOCATIONS_FILE = os.path.join(td, "user_data", "locations.json")
+                mgr = lm.LocationsManager(models_dir, async_index=True)
+                for _ in range(40):
+                    if mgr._indexes.get("loc-default"):
+                        break
+                    time.sleep(0.05)
+
+                hit_ckpt = mgr.scan_model("checkpoints", "shared.safetensors")
+                hit_lora = mgr.scan_model("loras", "shared.safetensors")
+                self.assertEqual(hit_ckpt["bytes"], 1024)
+                self.assertEqual(hit_lora["bytes"], 2048)
+                self.assertIn("checkpoints", hit_ckpt["path"].lower())
+                self.assertIn("loras", hit_lora["path"].lower())
+
+                # Verify mounted drives detection is non-empty
+                drives = lm._list_mounted_drives()
+                self.assertTrue(len(drives) >= 1)
+            finally:
+                lm.LOCATIONS_FILE = prev_loc
 
 
 if __name__ == "__main__":
