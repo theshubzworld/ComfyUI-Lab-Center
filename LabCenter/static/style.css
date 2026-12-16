@@ -555,7 +555,8 @@ textarea {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
+  height: 44px;
   min-height: 44px;
   padding: 0 22px;
   border-bottom: 1px solid var(--border);
@@ -564,14 +565,16 @@ textarea {
   position: sticky;
   top: 3px;
   z-index: 20;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 
 .topbar-left {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex: 1;
   min-width: 0;
+  overflow: hidden;
 }
 
 .topbar-root {
@@ -579,26 +582,29 @@ textarea {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 440px;
+  min-width: 0;
+  flex: 1;
 }
 
 .topbar-right {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-shrink: 0;
+  flex-wrap: nowrap;
 }
 
 .storage-pill {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 6px 11px;
+  padding: 4px 10px;
   border-radius: 999px;
   background: var(--bg-card);
   border: 1px solid var(--border);
   font-size: 11.5px;
   color: var(--text-muted);
+  white-space: nowrap;
 }
 
 .storage-pill strong {
