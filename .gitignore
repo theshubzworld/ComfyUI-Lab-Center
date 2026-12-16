@@ -18,3 +18,4 @@ _backup_bats/
 
 App/
 dist/
+AdminPublisher/admin_config.json
