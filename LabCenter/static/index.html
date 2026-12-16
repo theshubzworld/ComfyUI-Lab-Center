@@ -8,63 +8,85 @@
   <link rel="shortcut icon" href="/static/favicon.ico?v=4.0">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
   <script>
     (function () {
       try {
         var t = localStorage.getItem('comfylab-theme') || 'dark';
+        if (t === 'light') t = 'paper';
         document.documentElement.setAttribute('data-theme', t);
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="/static/style.css?v=4.2">
+  <link rel="stylesheet" href="/static/style.css?v=4.3">
 </head>
 <body class="studio-body">
+  <div class="studio-ribbon" aria-hidden="true"></div>
   <div class="studio-shell">
 
     <!-- LEFT SIDEBAR -->
     <aside class="studio-sidebar">
       <div class="sidebar-brand">
         <div class="brand-logo-wrap">
-          <img src="/static/logo.png?v=4.3" alt="ComfyUI Lab Center" class="brand-logo-img" width="34" height="34">
+          <img src="/static/logo.png?v=4.3" alt="ComfyUI Lab Center" class="brand-logo-img" width="26" height="26">
         </div>
         <div class="brand-text">
           <div class="brand-title-row">
             <span class="brand-name">ComfyUI Lab Center</span>
           </div>
-          <span class="brand-sub">Portable Studio Companion</span>
+          <span class="brand-sub">Shubz World Studio</span>
         </div>
       </div>
 
       <nav class="sidebar-nav">
-        <div class="sidebar-section-label">Studio</div>
+        <div class="sidebar-section-label">Create &amp; Run</div>
         <button class="tab-item active" data-tab="launchpad">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-          <span>Launchpad</span>
+          <span class="tab-text">
+            <span class="tab-title">Launchpad</span>
+            <span class="tab-sub">Start ComfyUI, GPU &amp; logs</span>
+          </span>
         </button>
+        <button class="tab-item" data-tab="updates">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span class="tab-text">
+            <span class="tab-title">Workflow Store</span>
+            <span class="tab-sub">Versioned workflows &amp; guides</span>
+          </span>
+          <span class="tab-count" id="badge-updates-count" style="display:none;">0</span>
+        </button>
+        <button class="tab-item" data-tab="gallery">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+          <span class="tab-text">
+            <span class="tab-title">Gallery</span>
+            <span class="tab-sub">Output &amp; Input renders</span>
+          </span>
+          <span class="tab-count" id="badge-gallery-count">0</span>
+        </button>
+
+        <div class="sidebar-section-label">Models &amp; System</div>
         <button class="tab-item" data-tab="models">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
-          <span>Models &amp; Workflows</span>
+          <span class="tab-text">
+            <span class="tab-title">Model Downloader</span>
+            <span class="tab-sub">Missing weights, .json scan &amp; queue</span>
+          </span>
           <span class="tab-count" id="badge-models-nav">0</span>
         </button>
         <button class="tab-item" data-tab="libraries">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-          <span>Model Libraries</span>
+          <span class="tab-text">
+            <span class="tab-title">Model Folders</span>
+            <span class="tab-sub">Drives, YAML sync &amp; duplicates</span>
+          </span>
           <span class="tab-count" id="badge-loc-count">1</span>
-        </button>
-        <button class="tab-item" data-tab="gallery">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
-          <span>Gallery</span>
-          <span class="tab-count" id="badge-gallery-count">0</span>
-        </button>
-        <button class="tab-item" data-tab="updates">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          <span>Updates &amp; Hub</span>
-          <span class="tab-count" id="badge-updates-count" style="display:none;">0</span>
         </button>
         <button class="tab-item" data-tab="maintenance">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
-          <span>Maintenance &amp; Support</span>
+          <span class="tab-text">
+            <span class="tab-title">Setup &amp; Diagnostics</span>
+            <span class="tab-sub">Doctor, sync shortcuts &amp; logs</span>
+          </span>
         </button>
       </nav>
 
@@ -103,11 +125,30 @@
             <span>free</span>
           </div>
 
-          <button class="icon-btn" id="btn-theme-toggle" title="Switch Dark / Light Theme">
-            <svg id="theme-icon-sun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
-            <svg id="theme-icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none;"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-            <span id="theme-label">Light</span>
-          </button>
+          <div class="theme-menu-wrap" id="theme-menu-wrap">
+            <button class="icon-btn" id="btn-theme-toggle" title="Switch Studio Theme">
+              <span class="theme-swatch-dot" id="active-theme-dot" style="background: var(--accent);"></span>
+              <span id="theme-label">Carbon Dark</span>
+            </button>
+            <div class="theme-popover" id="theme-popover">
+              <button type="button" class="theme-opt" data-theme-pick="dark">
+                <span class="theme-swatch" style="background:#111318;"><span class="theme-swatch-dot" style="background:#8b5cf6;"></span></span>
+                <span><span class="theme-opt-name">Carbon Dark</span><span class="theme-opt-desc">Neutral studio graphite</span></span>
+              </button>
+              <button type="button" class="theme-opt" data-theme-pick="espresso">
+                <span class="theme-swatch" style="background:#1b1714;"><span class="theme-swatch-dot" style="background:#a78bfa;"></span></span>
+                <span><span class="theme-opt-name">Midnight Espresso</span><span class="theme-opt-desc">Warm cocoa dark</span></span>
+              </button>
+              <button type="button" class="theme-opt" data-theme-pick="paper">
+                <span class="theme-swatch" style="background:#fbf8f3;"><span class="theme-swatch-dot" style="background:#7c3aed;"></span></span>
+                <span><span class="theme-opt-name">Warm Paper</span><span class="theme-opt-desc">Cozy ivory studio</span></span>
+              </button>
+              <button type="button" class="theme-opt" data-theme-pick="matcha">
+                <span class="theme-swatch" style="background:#f5f9f3;"><span class="theme-swatch-dot" style="background:#059669;"></span></span>
+                <span><span class="theme-opt-name">Matcha Cream</span><span class="theme-opt-desc">Calm sage light</span></span>
+              </button>
+            </div>
+          </div>
 
           <button class="icon-btn" id="btn-open-settings" title="Downloader Settings">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -282,7 +323,7 @@
         <section class="tab-panel" id="tab-panel-models">
           <div class="view-header-strip" style="justify-content: space-between;">
             <div class="view-header-title">
-              <h2>Models &amp; Workflows</h2>
+              <h2>Model Downloader</h2>
               <span class="hint" id="strip-total-ready">Ready on disk: 0 / 0 models</span>
             </div>
             <div class="lab-btn-row">
@@ -292,7 +333,7 @@
           </div>
 
           <div class="subtabs-bar" id="models-subtabs">
-            <button class="subtab-btn active" data-subtab="packs">Workflow Packs <span class="tab-badge" id="badge-wf-count">0</span></button>
+            <button class="subtab-btn active" data-subtab="packs">Models by Pack <span class="tab-badge" id="badge-wf-count">0</span></button>
             <button class="subtab-btn" data-subtab="all">All Models <span class="tab-badge" id="badge-models-count">0</span></button>
             <button class="subtab-btn" data-subtab="scanner">Scan Workflow .json <span class="tab-badge" id="badge-wf-files-count">0</span></button>
             <button class="subtab-btn" data-subtab="queue">Download Queue <span class="tab-badge" id="badge-queue-count">0</span></button>
@@ -588,8 +629,8 @@
         <section class="tab-panel" id="tab-panel-updates">
           <div class="view-header-strip" style="justify-content: space-between;">
             <div class="view-header-title">
-              <h2>Updates &amp; Workflow Hub</h2>
-              <span class="hint">Direct announcements, 1-click official workflow pack updates, and Control Center self-updates</span>
+              <h2>Workflow Store &amp; Updates</h2>
+              <span class="hint">Browse versioned workflows with What's New &amp; Publish Guides, plus studio announcements and self-updates</span>
             </div>
             <div class="lab-btn-row">
               <button class="btn btn-subtle btn-sm" id="btn-upd-scan-models">Scan Missing Models →</button>

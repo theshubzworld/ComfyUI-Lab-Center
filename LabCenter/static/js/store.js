@@ -120,18 +120,27 @@ function fallbackCopy(str) {
   } catch (e) {}
 }
 
+const STUDIO_THEMES = {
+  dark: { label: 'Carbon Dark', dot: '#8b5cf6' },
+  espresso: { label: 'Midnight Espresso', dot: '#a78bfa' },
+  paper: { label: 'Warm Paper', dot: '#7c3aed' },
+  matcha: { label: 'Matcha Cream', dot: '#059669' },
+};
+
 export function applyTheme(theme) {
-  document.documentElement.setAttribute('data-theme', theme);
+  let key = theme === 'light' ? 'paper' : theme;
+  if (!STUDIO_THEMES[key]) key = 'dark';
+  document.documentElement.setAttribute('data-theme', key);
   try {
-    localStorage.setItem('comfylab-theme', theme);
+    localStorage.setItem('comfylab-theme', key);
   } catch (e) {}
-  const isLight = theme === 'light';
-  const sun = document.getElementById('theme-icon-sun');
-  const moon = document.getElementById('theme-icon-moon');
   const lbl = document.getElementById('theme-label');
-  if (sun) sun.style.display = isLight ? 'none' : '';
-  if (moon) moon.style.display = isLight ? '' : 'none';
-  if (lbl) lbl.textContent = isLight ? 'Dark' : 'Light';
+  const dot = document.getElementById('active-theme-dot');
+  if (lbl) lbl.textContent = STUDIO_THEMES[key].label;
+  if (dot) dot.style.background = STUDIO_THEMES[key].dot;
+  document.querySelectorAll('[data-theme-pick]').forEach((b) => {
+    b.classList.toggle('active', b.getAttribute('data-theme-pick') === key);
+  });
 }
 
 export function updateBottomBarVisibility() {

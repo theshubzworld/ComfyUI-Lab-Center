@@ -63,7 +63,11 @@ function renderStoreBrowser() {
   });
 
   if (wfs.length === 0) {
-    grid.innerHTML = `<div class="empty-state">${escapeHtml(currentFeed.store_error || 'No individual versioned workflows published to store catalog yet.')}</div>`;
+    const errRaw = currentFeed.store_error || '';
+    const msg = /404|not found/i.test(errRaw)
+      ? 'No versioned workflows published to your remote store yet. Open Shubz Publisher (:7870), click Import 1-WORKFLOWS, and Push Store to GitHub.'
+      : (errRaw || 'No individual versioned workflows published to store catalog yet.');
+    grid.innerHTML = `<div class="empty-state">${escapeHtml(msg)}</div>`;
     return;
   }
 

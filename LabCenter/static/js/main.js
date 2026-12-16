@@ -13,12 +13,23 @@ import { initUpdates, loadUpdatesFeed } from './updates.js';
 import { initMaintenance } from './maintenance.js';
 
 async function bootstrap() {
-  // Theme init
+  // Theme init (4 Shubz Studio Themes + Popover)
   const currentTheme = document.documentElement.getAttribute('data-theme') || 'dark';
   applyTheme(currentTheme);
-  document.getElementById('btn-theme-toggle')?.addEventListener('click', () => {
-    const now = document.documentElement.getAttribute('data-theme') || 'dark';
-    applyTheme(now === 'dark' ? 'light' : 'dark');
+  const themeWrap = document.getElementById('theme-menu-wrap');
+  const themePop = document.getElementById('theme-popover');
+  document.getElementById('btn-theme-toggle')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    themePop?.classList.toggle('open');
+  });
+  document.querySelectorAll('[data-theme-pick]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      applyTheme(btn.getAttribute('data-theme-pick'));
+      themePop?.classList.remove('open');
+    });
+  });
+  document.addEventListener('click', (e) => {
+    if (themeWrap && !themeWrap.contains(e.target)) themePop?.classList.remove('open');
   });
 
   // Sidebar navigation
