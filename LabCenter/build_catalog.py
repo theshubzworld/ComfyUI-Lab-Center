@@ -218,6 +218,38 @@ def build(lab_root: Optional[str] = None, probe_remote: bool = False):
                 "model_keys": [],
             }
 
+    # Also scan any models.txt shipped inside cloud-installed workflow packs (user/default/workflows/Shubz-Lab/)
+    managed_wf_root = os.path.join(find_comfy_dir(lab_root), "user", "default", "workflows", "Shubz-Lab")
+    if os.path.isdir(managed_wf_root):
+        for root, dirs, files in os.walk(managed_wf_root):
+            dirs[:] = [d for d in dirs if not d.startswith(".") and d != "_backups"]
+            if "models.txt" not in files:
+                continue
+            pack_name = os.path.relpath(root, managed_wf_root).replace("\\", "/")
+            if pack_name == ".":
+                pack_name = "Shubz-Lab Pack"
+            manifest_file = os.path.join(root, "models.txt")
+            wf_fn_keys = []
+            seen_in_wf = set()
+            with open(manifest_file, "r", encoding="utf-8", errors="ignore") as f:
+                for line in f:
+                    entry = clean_entry(line)
+                    if entry:
+                        url, folder, fname = entry
+                        _register_entry(url, folder, fname, wf_name=pack_name)
+                        fn_key = fname.lower()
+                        if fn_key not in seen_in_wf:
+                            seen_in_wf.add(fn_key)
+                            wf_fn_keys.append(fn_key)
+            if wf_fn_keys and pack_name not in workflows:
+                json_files = [f for f in files if f.lower().endswith(".json")]
+                workflows[pack_name] = {
+                    "name": pack_name,
+                    "json_file": json_files[0] if json_files else "",
+                    "fn_keys": wf_fn_keys,
+                    "model_keys": [],
+                }
+
     for manifest_path in (LOCAL_MODELS_TXT, all_models_path):
         if manifest_path and os.path.isfile(manifest_path):
             with open(manifest_path, "r", encoding="utf-8", errors="ignore") as f:

@@ -9,7 +9,7 @@ import { initLaunchpad } from './launchpad.js';
 import { initModels } from './models.js';
 import { initLibraries } from './libraries.js';
 import { initGallery, refreshGalleryCounts } from './gallery.js';
-import { initUpdates } from './updates.js';
+import { initUpdates, loadUpdatesFeed } from './updates.js';
 import { initMaintenance } from './maintenance.js';
 
 async function bootstrap() {
@@ -35,8 +35,9 @@ async function bootstrap() {
   initUpdates();
   initMaintenance();
 
-  // Initial state hydration
+  // Initial state hydration (including silent background update check for sidebar badge)
   await Promise.all([refreshLabInfo(), refreshCatalog(), refreshSettings(), refreshGalleryCounts()]);
+  loadUpdatesFeed(true).catch(() => {});
 
   // Lightweight background status polling (ComfyUI logs & live status)
   setInterval(refreshLabInfo, 4000);

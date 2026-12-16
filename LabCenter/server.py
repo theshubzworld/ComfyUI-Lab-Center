@@ -161,7 +161,7 @@ engine = DownloadEngine(
     use_hf_engine=CURRENT_SETTINGS["use_hf_engine"],
 )
 
-app = FastAPI(title="ComfyUI Lab Control Center", version="4.0")
+app = FastAPI(title="ComfyUI Lab Center", version="4.1")
 
 
 @app.middleware("http")
@@ -373,9 +373,15 @@ class InstallPackRequest(BaseModel):
 
 @app.post("/api/updates/install-pack")
 def api_updates_install_pack(req: InstallPackRequest):
-    return updates_manager.install_workflow_pack(
+    res = updates_manager.install_workflow_pack(
         LAB_ROOT, req.pack, access_key=CURRENT_SETTINGS.get("updates_access_key", "")
     )
+    if res.get("success"):
+        try:
+            build_catalog.build(lab_root=LAB_ROOT, probe_remote=False)
+        except Exception:
+            pass
+    return res
 
 
 class SelfUpdateRequest(BaseModel):

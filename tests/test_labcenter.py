@@ -256,7 +256,7 @@ class TestLabCenterCore(unittest.TestCase):
         import io
         import zipfile
 
-        tpl = os.path.join(KIT_ROOT, "updates_manifest_template.json")
+        tpl = os.path.join(KIT_ROOT, "manifest.json")
         self.assertTrue(os.path.isfile(tpl))
 
         # Test manifest parsing against local template (cleanup cache file after)
@@ -328,6 +328,7 @@ class TestLabCenterCore(unittest.TestCase):
                 res = updates_manager.install_workflow_pack(lab_root, pack)
                 self.assertTrue(res["success"], f"Git pack install failed: {res}")
                 self.assertEqual(res["mode"], "git")
+                self.assertIn("Shubz-Lab", res["target_dir"])
                 self.assertIn("demo_workflow.json", res["json_workflows"])
             finally:
                 updates_manager.INSTALLED_PACKS_PATH = prev_inst

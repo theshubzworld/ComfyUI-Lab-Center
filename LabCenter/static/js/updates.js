@@ -15,7 +15,7 @@ function renderFeed(data) {
   const annList = document.getElementById('upd-announcements-list');
   const packsGrid = document.getElementById('upd-packs-grid');
 
-  if (verEl) verEl.textContent = `v${data.current_version || '4.0'}`;
+  if (verEl) verEl.textContent = `v${data.current_version || '4.1'}`;
   if (urlInput && data.manifest_url) urlInput.value = data.manifest_url;
 
   const gs = data.git_status || {};
@@ -139,9 +139,9 @@ function renderFeed(data) {
   }
 }
 
-export async function loadUpdatesFeed() {
+export async function loadUpdatesFeed(silent = false) {
   const btn = document.getElementById('btn-upd-refresh');
-  if (btn) {
+  if (btn && !silent) {
     btn.disabled = true;
     btn.textContent = 'Checking...';
   }
@@ -150,7 +150,7 @@ export async function loadUpdatesFeed() {
     loadedOnce = true;
     renderFeed(data);
   } finally {
-    if (btn) {
+    if (btn && !silent) {
       btn.disabled = false;
       btn.textContent = 'Check for Updates';
     }

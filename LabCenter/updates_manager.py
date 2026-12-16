@@ -21,8 +21,8 @@ from typing import Any, Dict, List, Optional, Tuple
 import lab_ops
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-LABCENTER_VERSION = "4.0"
-DEFAULT_MANIFEST_URL = "https://raw.githubusercontent.com/theshubzworld/ComfyUI-Lab-Center/main/updates_manifest_template.json"
+LABCENTER_VERSION = "4.1"
+DEFAULT_MANIFEST_URL = "https://raw.githubusercontent.com/theshubzworld/ComfyUI-Lab-Center/main/manifest.json"
 INSTALLED_PACKS_PATH = os.path.join(BASE_DIR, "installed_packs.json")
 UPDATES_CACHE_PATH = os.path.join(BASE_DIR, ".updates_cache.json")
 
@@ -289,8 +289,9 @@ def install_workflow_pack(lab_root: str, pack: Dict[str, Any], access_key: str =
     folder_name = "".join(c for c in str(pack.get("folder_name") or pid) if c.isalnum() or c in ("-", "_", " ")).strip() or pid
 
     comfy_wf_root = os.path.join(lab_ops.find_comfy_dir(lab_root), "user", "default", "workflows")
-    os.makedirs(comfy_wf_root, exist_ok=True)
-    target_dir = os.path.join(comfy_wf_root, folder_name)
+    managed_root = os.path.join(comfy_wf_root, "Shubz-Lab")
+    os.makedirs(managed_root, exist_ok=True)
+    target_dir = os.path.join(managed_root, folder_name)
 
     # Git-backed workflow pack (git clone --depth 1 / git pull --ff-only)
     if git_url:

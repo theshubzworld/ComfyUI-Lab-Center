@@ -17,3 +17,4 @@ Thumbs.db
 _backup_bats/
 
 App/
+dist/

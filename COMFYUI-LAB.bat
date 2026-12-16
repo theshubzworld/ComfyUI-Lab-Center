@@ -24,6 +24,8 @@ if exist "%~dp0App\python_embeded\python.exe" (
 set "SERVER_PY="
 if exist "%~dp0LabCenter\server.py" (
     set "SERVER_PY=%~dp0LabCenter\server.py"
+) else if exist "%~dp0ComfyUI-Lab-Center\LabCenter\server.py" (
+    set "SERVER_PY=%~dp0ComfyUI-Lab-Center\LabCenter\server.py"
 ) else if exist "%~dp0server.py" (
     set "SERVER_PY=%~dp0server.py"
 ) else (
