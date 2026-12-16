@@ -1,17 +1,17 @@
 {
-  "latest_labcenter_version": "4.2",
+  "latest_labcenter_version": "4.3",
   "labcenter_update_url": "https://github.com/theshubzworld/ComfyUI-Lab-Center/releases/latest/download/ComfyUI-Lab-Center.zip",
-  "labcenter_changelog": "v4.2: Versioned Workflow Store (Category -> Sub-Category -> v1.x), Drag-and-Drop Publisher & AI Auto-Writer (Gemini + OpenAI).",
+  "labcenter_changelog": "v4.3: New Workflow Store with 2K WebP covers, By Task / By Model switch, VIP & 18+ tiers, and Dedicated Workflow Showcase page.",
   "workflows_catalog_url": "https://raw.githubusercontent.com/theshubzworld/ComfyUI-Lab-Workflows/main/workflows_catalog.json",
   "announcements": [
     {
-      "id": "welcome-v42",
+      "id": "welcome-v43",
       "date": "2026-12-16",
       "badge": "RELEASE",
-      "title": "ComfyUI Lab Center v4.2 is Live",
-      "body": "Individual versioned workflows are now supported! Browse by Category, read What's New & Publish Guides, check required models against your drives, and update in 1 click.",
-      "cta_label": "ComfyUI-Lab-Center on GitHub",
-      "cta_url": "https://github.com/theshubzworld/ComfyUI-Lab-Center"
+      "title": "ComfyUI Lab Center v4.3 + 165-Workflow Store Live",
+      "body": "Browse the live Shubz Workflow Store with 2K covers, filter By Task or By Model, check required weights against your drives, read What's New & Publish Guides, and install updates in 1 click.",
+      "cta_label": "ComfyUI-Lab-Workflows on GitHub",
+      "cta_url": "https://github.com/theshubzworld/ComfyUI-Lab-Workflows"
     }
   ],
   "workflow_packs": [

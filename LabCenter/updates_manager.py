@@ -29,7 +29,7 @@ except Exception:
 import lab_ops
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-LABCENTER_VERSION = "4.2"
+LABCENTER_VERSION = "4.3"
 DEFAULT_MANIFEST_URL = "https://raw.githubusercontent.com/theshubzworld/ComfyUI-Lab-Center/main/manifest.json"
 INSTALLED_PACKS_PATH = os.path.join(BASE_DIR, "installed_packs.json")
 INSTALLED_WORKFLOWS_PATH = os.path.join(BASE_DIR, "installed_workflows.json")
