@@ -6,6 +6,7 @@ let currentFeed = null;
 function renderFeed(data) {
   currentFeed = data;
   const verEl = document.getElementById('upd-current-version');
+  const sideVerEl = document.getElementById('sidebar-app-version');
   const gitBadge = document.getElementById('upd-git-badge');
   const gitPullBtn = document.getElementById('btn-upd-git-pull');
   const statusEl = document.getElementById('upd-status-text');
@@ -16,6 +17,7 @@ function renderFeed(data) {
   const packsGrid = document.getElementById('upd-packs-grid');
 
   if (verEl) verEl.textContent = `v${data.current_version || '4.1'}`;
+  if (sideVerEl) sideVerEl.textContent = `v${data.current_version || '4.1'}`;
   if (urlInput && data.manifest_url) urlInput.value = data.manifest_url;
 
   const gs = data.git_status || {};
