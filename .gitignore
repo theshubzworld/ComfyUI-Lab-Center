@@ -20,6 +20,7 @@ _backup_bats/
 
 App/
 dist/
+ComfyUI-Lab-Workflows/
 AdminPublisher/
 PUBLISH-ADMIN.bat
 publish_pack.py
