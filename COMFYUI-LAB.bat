@@ -11,12 +11,18 @@ if exist "%~dp0App\python_embeded\python.exe" (
     set "PY_EXE=%~dp0python_embeded\python.exe"
 ) else if exist "%~dp0ComfyUI_windows_portable\python_embeded\python.exe" (
     set "PY_EXE=%~dp0ComfyUI_windows_portable\python_embeded\python.exe"
+) else if exist "%~dp0..\App\python_embeded\python.exe" (
+    set "PY_EXE=%~dp0..\App\python_embeded\python.exe"
+) else if exist "%~dp0..\python_embeded\python.exe" (
+    set "PY_EXE=%~dp0..\python_embeded\python.exe"
 ) else if exist "%~dp0.venv\Scripts\python.exe" (
     set "PY_EXE=%~dp0.venv\Scripts\python.exe"
 ) else if exist "%~dp0venv\Scripts\python.exe" (
     set "PY_EXE=%~dp0venv\Scripts\python.exe"
 ) else if exist "%~dp0ComfyUI\.venv\Scripts\python.exe" (
     set "PY_EXE=%~dp0ComfyUI\.venv\Scripts\python.exe"
+) else if exist "%~dp0..\.venv\Scripts\python.exe" (
+    set "PY_EXE=%~dp0..\.venv\Scripts\python.exe"
 ) else (
     set "PY_EXE=python"
 )

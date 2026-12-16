@@ -156,6 +156,10 @@ CURRENT_SETTINGS = load_settings()
 locations_mgr = LocationsManager(default_path=DEFAULT_MODELS_DIR, async_index=True)
 primary_loc = locations_mgr.get_primary()
 lab_ops.sync_extra_model_paths(LAB_ROOT, locations_mgr.get_locations())
+try:
+    lab_ops.ensure_smart_downloader_installed(LAB_ROOT)
+except Exception:
+    pass
 
 engine = DownloadEngine(
     target_base_dir=primary_loc["path"],
@@ -165,7 +169,7 @@ engine = DownloadEngine(
     use_hf_engine=CURRENT_SETTINGS["use_hf_engine"],
 )
 
-app = FastAPI(title="ComfyUI Lab Center", version="4.3.2")
+app = FastAPI(title="ComfyUI Lab Center", version="4.4.0")
 
 
 @app.middleware("http")

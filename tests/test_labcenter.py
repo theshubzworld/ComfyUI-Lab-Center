@@ -786,6 +786,57 @@ class TestLabCenterCore(unittest.TestCase):
             finally:
                 lm.LOCATIONS_FILE = prev_loc
 
+    def test_19_windows_installer_and_launcher_e2e(self):
+        """Verify silent Windows Setup.exe installs into a mock ComfyUI, preserves user_data, syncs node & passes launcher check."""
+        import subprocess
+
+        dist_dir = os.path.join(KIT_ROOT, "dist")
+        setup_exe = None
+        if os.path.isdir(dist_dir):
+            exes = sorted(fn for fn in os.listdir(dist_dir) if fn.startswith("ComfyUI-Lab-Center-Setup-") and fn.endswith(".exe"))
+            if exes:
+                setup_exe = os.path.join(dist_dir, exes[-1])
+        if not setup_exe or not os.path.isfile(setup_exe):
+            self.skipTest("Built Setup.exe not present in dist/")
+
+        with tempfile.TemporaryDirectory() as td:
+            mock_comfy = os.path.join(td, "MockComfy")
+            os.makedirs(os.path.join(mock_comfy, "App", "ComfyUI", "custom_nodes"), exist_ok=True)
+            os.makedirs(os.path.join(mock_comfy, "App", "python_embeded"), exist_ok=True)
+            open(os.path.join(mock_comfy, "App", "ComfyUI", "main.py"), "w").close()
+            open(os.path.join(mock_comfy, "App", "python_embeded", "python.exe"), "w").close()
+
+            # Pre-seed user_data\hf_token.txt to prove installer preserves user state on upgrade
+            ud_dir = os.path.join(mock_comfy, "LabCenter", "user_data")
+            os.makedirs(ud_dir, exist_ok=True)
+            tok_path = os.path.join(ud_dir, "hf_token.txt")
+            with open(tok_path, "w", encoding="utf-8") as f:
+                f.write("hf_preserve_me\n")
+
+            proc = subprocess.run(
+                [setup_exe, "/S", "--no-shortcuts", f"/D={mock_comfy}"],
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            self.assertEqual(proc.returncode, 0, f"Silent setup failed: {proc.stdout} {proc.stderr}")
+            self.assertTrue(os.path.isfile(os.path.join(mock_comfy, "COMFYUI-LAB.bat")))
+            self.assertTrue(os.path.isfile(os.path.join(mock_comfy, "ComfyUI-Lab-Center.exe")))
+            self.assertTrue(os.path.isfile(os.path.join(mock_comfy, "LabCenter", "server.py")))
+            self.assertTrue(
+                os.path.isfile(os.path.join(mock_comfy, "App", "ComfyUI", "custom_nodes", "z_ComfyUI_Lab_SmartDownloader", "__init__.py"))
+            )
+            with open(tok_path, "r", encoding="utf-8") as f:
+                self.assertEqual(f.read().strip(), "hf_preserve_me")
+
+            chk = subprocess.run(
+                [os.path.join(mock_comfy, "ComfyUI-Lab-Center.exe"), "--check-only"],
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            self.assertEqual(chk.returncode, 0, f"Launcher check failed: {chk.stdout} {chk.stderr}")
+
 
 if __name__ == "__main__":
     suite = unittest.defaultTestLoader.loadTestsFromTestCase(TestLabCenterCore)

@@ -187,6 +187,36 @@ def find_prompts_dest(lab_root: str) -> str:
     return os.path.join(custom_nodes, "ComfyUI-Inspire-Pack", "prompts")
 
 
+def ensure_smart_downloader_installed(lab_root: str) -> Dict[str, Any]:
+    """Auto-sync bundled z_ComfyUI_Lab_SmartDownloader into <ComfyUI>/custom_nodes if ComfyUI exists."""
+    comfy_dir = find_comfy_dir(lab_root)
+    if not os.path.isfile(os.path.join(comfy_dir, "main.py")):
+        return {"installed": False, "reason": "comfyui_not_present"}
+    kit_root = os.path.dirname(LABCENTER_DIR)
+    src_node = os.path.join(kit_root, "CustomNodes", "z_ComfyUI_Lab_SmartDownloader")
+    if not os.path.isdir(src_node):
+        return {"installed": False, "reason": "source_not_present"}
+    dst_node = os.path.join(comfy_dir, "custom_nodes", "z_ComfyUI_Lab_SmartDownloader")
+    os.makedirs(dst_node, exist_ok=True)
+    updated = 0
+    for root, dirs, files in os.walk(src_node):
+        dirs[:] = [d for d in dirs if d != "__pycache__"]
+        rel = os.path.relpath(root, src_node)
+        out_dir = dst_node if rel == "." else os.path.join(dst_node, rel)
+        os.makedirs(out_dir, exist_ok=True)
+        for fn in files:
+            src_f = os.path.join(root, fn)
+            dst_f = os.path.join(out_dir, fn)
+            try:
+                if (not os.path.isfile(dst_f)) or os.path.getsize(src_f) != os.path.getsize(dst_f) or os.path.getmtime(src_f) > os.path.getmtime(dst_f):
+                    shutil.copy2(src_f, dst_f)
+                    updated += 1
+            except Exception:
+                shutil.copy2(src_f, dst_f)
+                updated += 1
+    return {"installed": True, "path": dst_node, "updated_files": updated}
+
+
 def find_lab_root(start_dir: str) -> str:
     """Walk upward from start_dir or cwd to locate any ComfyUI Lab root folder."""
     candidates = [os.path.abspath(start_dir), os.path.abspath(os.getcwd())]
