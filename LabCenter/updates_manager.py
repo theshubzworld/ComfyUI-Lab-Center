@@ -21,7 +21,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import lab_ops
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-LABCENTER_VERSION = "5.0.0"
+LABCENTER_VERSION = "4.0"
 DEFAULT_MANIFEST_URL = "https://raw.githubusercontent.com/theshubzworld/ComfyUI-Lab-Center/main/updates_manifest_template.json"
 INSTALLED_PACKS_PATH = os.path.join(BASE_DIR, "installed_packs.json")
 UPDATES_CACHE_PATH = os.path.join(BASE_DIR, ".updates_cache.json")

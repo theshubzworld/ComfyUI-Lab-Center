@@ -161,7 +161,7 @@ engine = DownloadEngine(
     use_hf_engine=CURRENT_SETTINGS["use_hf_engine"],
 )
 
-app = FastAPI(title="ComfyUI Lab Control Center", version="3.0")
+app = FastAPI(title="ComfyUI Lab Control Center", version="4.0")
 
 
 @app.middleware("http")

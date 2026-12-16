@@ -15,7 +15,7 @@ function renderFeed(data) {
   const annList = document.getElementById('upd-announcements-list');
   const packsGrid = document.getElementById('upd-packs-grid');
 
-  if (verEl) verEl.textContent = `v${data.current_version || '5.0.0'}`;
+  if (verEl) verEl.textContent = `v${data.current_version || '4.0'}`;
   if (urlInput && data.manifest_url) urlInput.value = data.manifest_url;
 
   const gs = data.git_status || {};
