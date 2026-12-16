@@ -8,7 +8,6 @@ let storeSubFilter = 'ALL';
 let storeTierFilter = 'ALL'; // 'ALL' | 'standard' | 'vip'
 let includeXxx = false;
 let storeSearch = '';
-let storePage = 1;
 let activeDetailWf = null;
 let activeMissingKeys = [];
 
@@ -62,28 +61,11 @@ function getVisibleBaseWorkflows() {
   return all.filter((w) => includeXxx || w.tier !== 'xxx');
 }
 
-function computePageSize() {
-  const vw = window.innerWidth || 1440;
-  const vh = window.innerHeight || 900;
-  const cols = vw > 1560 ? 4 : vw > 1080 ? 3 : 2;
-  const grid = document.getElementById('upd-store-grid');
-  const rect = grid?.getBoundingClientRect();
-  const topY = rect && rect.top > 40 && rect.top < vh - 120 ? rect.top : 245;
-  const availW = rect && rect.width > 200 ? rect.width : Math.max(600, vw - 290);
-  const cardW = (availW - (cols - 1) * 11) / cols;
-  const cardH = Math.round((cardW * 9) / 16) + 74;
-  const availH = Math.max(240, vh - topY - 28);
-  const rows = Math.max(1, Math.min(4, Math.floor((availH + 11) / (cardH + 11))));
-  return cols * rows;
-}
-
 function renderStoreBrowser() {
   const catPills = document.getElementById('upd-cat-pills');
   const subPills = document.getElementById('upd-subcat-pills');
   const grid = document.getElementById('upd-store-grid');
-  const pageInfo = document.getElementById('upd-page-info');
-  const prevBtn = document.getElementById('btn-upd-prev-page');
-  const nextBtn = document.getElementById('btn-upd-next-page');
+  const showingEl = document.getElementById('upd-showing-label');
   const xxxBtn = document.getElementById('btn-upd-xxx-toggle');
   if (!grid || !currentFeed) return;
 
@@ -110,7 +92,6 @@ function renderStoreBrowser() {
         b.addEventListener('click', () => {
           storeCatFilter = b.getAttribute('data-sc-cat');
           storeSubFilter = 'ALL';
-          storePage = 1;
           renderStoreBrowser();
         });
       });
@@ -133,7 +114,6 @@ function renderStoreBrowser() {
           subPills.querySelectorAll('[data-sc-sub]').forEach((b) => {
             b.addEventListener('click', () => {
               storeSubFilter = b.getAttribute('data-sc-sub');
-              storePage = 1;
               renderStoreBrowser();
             });
           });
@@ -162,7 +142,6 @@ function renderStoreBrowser() {
         b.addEventListener('click', () => {
           storeCatFilter = b.getAttribute('data-sc-cat');
           storeSubFilter = 'ALL';
-          storePage = 1;
           renderStoreBrowser();
         });
       });
@@ -185,7 +164,6 @@ function renderStoreBrowser() {
           subPills.querySelectorAll('[data-sc-sub]').forEach((b) => {
             b.addEventListener('click', () => {
               storeSubFilter = b.getAttribute('data-sc-sub');
-              storePage = 1;
               renderStoreBrowser();
             });
           });
@@ -215,32 +193,23 @@ function renderStoreBrowser() {
   });
 
   const allRawWfs = currentFeed.store_workflows || [];
+  if (showingEl) showingEl.textContent = `${filtered.length} workflow${filtered.length === 1 ? '' : 's'}`;
+
   if (allRawWfs.length === 0) {
     const errRaw = currentFeed.store_error || '';
     const msg = /404|not found/i.test(errRaw)
       ? 'No versioned workflows published to your remote store yet. Open Shubz Publisher (:7870) and push your catalog.'
       : (errRaw || 'No individual versioned workflows published to store catalog yet.');
     grid.innerHTML = `<div class="empty-state">${escapeHtml(msg)}</div>`;
-    if (pageInfo) pageInfo.textContent = '0 / 0';
     return;
   }
-
-  const pageSize = computePageSize();
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-  if (storePage > totalPages) storePage = totalPages;
-  if (storePage < 1) storePage = 1;
-
-  if (pageInfo) pageInfo.textContent = `${storePage} / ${totalPages} (${filtered.length})`;
-  if (prevBtn) prevBtn.disabled = storePage <= 1;
-  if (nextBtn) nextBtn.disabled = storePage >= totalPages;
 
   if (filtered.length === 0) {
     grid.innerHTML = '<div class="empty-state">No workflows match this category, tier, or search filter.</div>';
     return;
   }
 
-  const slice = filtered.slice((storePage - 1) * pageSize, storePage * pageSize);
-  grid.innerHTML = slice
+  grid.innerHTML = filtered
     .map((w) => {
       const thumbSrc = coverUrl(w, 420);
       let statusChip = `<span class="store-chip">${escapeHtml(w.current_version || 'v1.0')}</span>`;
@@ -260,13 +229,14 @@ function renderStoreBrowser() {
       const metaSub = storeMode === 'model'
         ? `${w.model_subfamily || w.model_family || 'Model'} · ${w.category_name}`
         : `${w.subcategory_name || w.category_name} · ${w.model_family || 'Workflow'}`;
+      const fallbackText = escapeHtml(w.model_family || w.category_name || 'ComfyUI');
 
       return `
         <article class="store-card" data-open-wf="${escapeHtml(w.id)}">
           <div class="store-card-thumb">
             ${thumbSrc
-              ? `<img src="${thumbSrc}" alt="${escapeHtml(w.name)}" loading="lazy">`
-              : `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:var(--text-dim);font-size:12px;">${escapeHtml(w.model_family || 'ComfyUI')}</div>`}
+              ? `<img src="${thumbSrc}" alt="" loading="lazy" decoding="async" fetchpriority="low" onerror="this.outerHTML='<div class=&quot;store-card-fallback&quot;><span>${fallbackText}</span></div>'">`
+              : `<div class="store-card-fallback"><span>${fallbackText}</span></div>`}
             <div class="store-card-scrim"></div>
             <div class="store-card-top-badges">${statusChip}${tierChip}</div>
             ${w.vip_locked ? '<div class="store-card-lock-mask">🔒 VIP Key Required</div>' : ''}
@@ -620,7 +590,6 @@ export function initUpdates() {
       storeMode = btn.getAttribute('data-store-mode') || 'task';
       storeCatFilter = 'ALL';
       storeSubFilter = 'ALL';
-      storePage = 1;
       renderStoreBrowser();
     });
   });
@@ -631,7 +600,6 @@ export function initUpdates() {
       document.querySelectorAll('#upd-tier-pills [data-store-tier]').forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
       storeTierFilter = btn.getAttribute('data-store-tier') || 'ALL';
-      storePage = 1;
       renderStoreBrowser();
     });
   });
@@ -640,37 +608,15 @@ export function initUpdates() {
   document.getElementById('btn-upd-xxx-toggle')?.addEventListener('click', async () => {
     const next = !includeXxx;
     includeXxx = next;
-    storePage = 1;
     const res = await postJson('/api/updates/config', { include_xxx: next });
     if (res.feed) renderFeed(res.feed);
     else renderStoreBrowser();
   });
 
-  // Paging & Search
-  document.getElementById('btn-upd-prev-page')?.addEventListener('click', () => {
-    if (storePage > 1) {
-      storePage -= 1;
-      renderStoreBrowser();
-    }
-  });
-  document.getElementById('btn-upd-next-page')?.addEventListener('click', () => {
-    storePage += 1;
-    renderStoreBrowser();
-  });
+  // Search
   document.getElementById('upd-store-search')?.addEventListener('input', (e) => {
     storeSearch = e.target.value || '';
-    storePage = 1;
     renderStoreBrowser();
-  });
-
-  let resizeTimer = null;
-  window.addEventListener('resize', () => {
-    clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => {
-      if (document.getElementById('tab-panel-updates')?.classList.contains('active') && !activeDetailWf) {
-        renderStoreBrowser();
-      }
-    }, 120);
   });
 
   // Showcase navigation & actions

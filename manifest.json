@@ -1,7 +1,7 @@
 {
-  "latest_labcenter_version": "4.3",
+  "latest_labcenter_version": "4.3.1",
   "labcenter_update_url": "https://github.com/theshubzworld/ComfyUI-Lab-Center/releases/latest/download/ComfyUI-Lab-Center.zip",
-  "labcenter_changelog": "v4.3: New Workflow Store with 2K WebP covers, By Task / By Model switch, VIP & 18+ tiers, and Dedicated Workflow Showcase page.",
+  "labcenter_changelog": "v4.3.1: Smooth continuous vertical scrolling in Workflow Store + improved cover fallback rendering.",
   "workflows_catalog_url": "https://raw.githubusercontent.com/theshubzworld/ComfyUI-Lab-Workflows/main/workflows_catalog.json",
   "announcements": [
     {

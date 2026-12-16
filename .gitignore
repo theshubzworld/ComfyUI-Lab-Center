@@ -20,4 +20,8 @@ _backup_bats/
 
 App/
 dist/
-AdminPublisher/admin_config.json
+AdminPublisher/
+PUBLISH-ADMIN.bat
+publish_pack.py
+deploy_to_lab.bat
+deploy_to_lab.py

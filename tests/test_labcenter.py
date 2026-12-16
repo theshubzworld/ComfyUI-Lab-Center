@@ -337,7 +337,10 @@ class TestLabCenterCore(unittest.TestCase):
     def test_14_versioned_workflow_store_diff_ai_and_install(self):
         """Verify Category/Sub-Category store publishing, JSON diff, AI Smart-Diff, and backup-safe client install."""
         admin_dir = os.path.join(KIT_ROOT, "AdminPublisher")
-        sys.path.insert(0, admin_dir)
+        if not os.path.isdir(admin_dir):
+            self.skipTest("AdminPublisher is local-only")
+        if admin_dir not in sys.path:
+            sys.path.insert(0, admin_dir)
         import ai_writer  # type: ignore
         import store_manager  # type: ignore
 
@@ -443,6 +446,8 @@ class TestLabCenterCore(unittest.TestCase):
 
     def test_15_json_stamping_uuid_matching_and_folder_sync(self):
         admin_dir = os.path.join(KIT_ROOT, "AdminPublisher")
+        if not os.path.isdir(admin_dir):
+            self.skipTest("AdminPublisher is local-only")
         if admin_dir not in sys.path:
             sys.path.insert(0, admin_dir)
         import store_manager  # type: ignore
@@ -592,6 +597,8 @@ class TestLabCenterCore(unittest.TestCase):
 
     def test_16_unet_only_model_family_ignores_qwen_encoders(self):
         admin_dir = os.path.join(KIT_ROOT, "AdminPublisher")
+        if not os.path.isdir(admin_dir):
+            self.skipTest("AdminPublisher is local-only")
         if admin_dir not in sys.path:
             sys.path.insert(0, admin_dir)
         import ai_writer  # type: ignore
@@ -633,6 +640,8 @@ class TestLabCenterCore(unittest.TestCase):
         from PIL import Image  # type: ignore
 
         admin_dir = os.path.join(KIT_ROOT, "AdminPublisher")
+        if not os.path.isdir(admin_dir):
+            self.skipTest("AdminPublisher is local-only")
         if admin_dir not in sys.path:
             sys.path.insert(0, admin_dir)
         import store_manager  # type: ignore
